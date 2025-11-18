@@ -1,0 +1,478 @@
+{
+   "checksum": "39382e71756a8342eea2e24a44c3c7f8",
+   "roots": {
+      "bookmark_bar": {
+         "children": [ {
+            "date_added": "13358445716798657",
+            "date_last_used": "0",
+            "guid": "af0e83a6-3494-4286-8b19-1578e0bf4f98",
+            "id": "55",
+            "name": "Full Games and Software",
+            "type": "url",
+            "url": "http://www.aiosetup.com/"
+         }, {
+            "date_added": "13333313770961329",
+            "date_last_used": "0",
+            "guid": "5839a2ac-f66f-43c7-91cc-79ca0820cc68",
+            "id": "56",
+            "name": "Gmail",
+            "type": "url",
+            "url": "https://accounts.google.com/b/0/AddMailService"
+         }, {
+            "date_added": "13333313770962226",
+            "date_last_used": "0",
+            "guid": "1ab5e998-5aa7-4be4-ad1f-f456d3304b17",
+            "id": "57",
+            "name": "YouTube",
+            "type": "url",
+            "url": "https://youtube.com/"
+         }, {
+            "date_added": "13333313770962499",
+            "date_last_used": "0",
+            "guid": "5e2c5794-7dd1-43a3-8ea3-b72fb2b47695",
+            "id": "58",
+            "name": "Maps",
+            "type": "url",
+            "url": "https://maps.google.com/"
+         }, {
+            "date_added": "13349250710521682",
+            "date_last_used": "0",
+            "guid": "e232b7e0-c333-410c-9815-f17ad9407585",
+            "id": "59",
+            "name": "passport",
+            "type": "url",
+            "url": "https://www.ethiopianpassportservices.gov.et/#/"
+         }, {
+            "date_added": "13349420303051455",
+            "date_last_used": "0",
+            "guid": "caf3de62-85fa-4ecc-baa4-209a1c4c6fff",
+            "id": "60",
+            "name": "DuckyCity",
+            "type": "url",
+            "url": "https://ducky.city/"
+         }, {
+            "date_added": "13346661136874551",
+            "date_last_used": "0",
+            "guid": "069f8758-82e6-4682-8fae-f7b21abd980a",
+            "id": "61",
+            "name": "",
+            "type": "url",
+            "url": "https://supraoracles.com/blastoff"
+         } ],
+         "date_added": "13399908355077866",
+         "date_last_used": "0",
+         "date_modified": "13358445716798657",
+         "guid": "0bc5d13f-2cba-5d74-951f-3f233fe6c908",
+         "id": "1",
+         "name": "Bookmarks bar",
+         "type": "folder"
+      },
+      "other": {
+         "children": [ {
+            "children": [ {
+               "date_added": "13350210394662276",
+               "date_last_used": "0",
+               "guid": "c13d4fe3-25d4-4705-8896-3b4d3b685e32",
+               "id": "8",
+               "name": "Zircuit \"Secret\" Pre-Early List ✨",
+               "type": "url",
+               "url": "https://og.zircuit.com/?referral=F5IYaUJMNsfR"
+            }, {
+               "date_added": "13350323750413436",
+               "date_last_used": "0",
+               "guid": "f2f55017-6f28-44ea-bcc1-f3fbeabf08c1",
+               "id": "9",
+               "name": "Smart Layer",
+               "type": "url",
+               "url": "https://www.smartlayer.network/pass"
+            }, {
+               "date_added": "13350669657087225",
+               "date_last_used": "0",
+               "guid": "3f28e8cd-8db1-4859-9b01-4d5588bd08cd",
+               "id": "10",
+               "name": "GRVT | Introducing the next-gen crypto hybrid exchange",
+               "type": "url",
+               "url": "https://grvt.io/exchange/referral"
+            }, {
+               "date_added": "13351126411806505",
+               "date_last_used": "0",
+               "guid": "6d6182f1-d98a-4d5c-bbe7-213b0116f90f",
+               "id": "11",
+               "name": "Mantle Journey Liveness Check",
+               "type": "url",
+               "url": "https://app.questn.com/quest/866146019018788873"
+            }, {
+               "date_added": "13351126418871212",
+               "date_last_used": "0",
+               "guid": "8de0d33f-ddec-4268-88ae-681de7e46197",
+               "id": "12",
+               "name": "Mantle Journey Liveness Check",
+               "type": "url",
+               "url": "https://docs.google.com/forms/d/e/1FAIpQLScp1_g0txvxpIlWOUupVZQYTixq1cLClzGiIdrxp8JHRJKGUw/viewform"
+            }, {
+               "date_added": "13351423478041452",
+               "date_last_used": "0",
+               "guid": "6e809d05-482f-4245-a53b-e4228cc16fa9",
+               "id": "13",
+               "name": "StarryNift | Profile",
+               "type": "url",
+               "url": "https://starrynift.art/mine"
+            }, {
+               "date_added": "13351424029577111",
+               "date_last_used": "0",
+               "guid": "6f97939a-be06-46b6-9e80-41a1b2e5d51c",
+               "id": "14",
+               "name": "Bridge to SatoshiVM Testnet",
+               "type": "url",
+               "url": "https://bridge.satoshivm.io/"
+            }, {
+               "date_added": "13351425946837054",
+               "date_last_used": "0",
+               "guid": "af864c97-5229-4619-81f5-788f9c1e5f98",
+               "id": "15",
+               "name": "Token - ERC20 | Published Smart Contract | thirdweb",
+               "type": "url",
+               "url": "https://thirdweb.com/thirdweb.eth/TokenERC20"
+            }, {
+               "date_added": "13351462172860975",
+               "date_last_used": "0",
+               "guid": "d28dd7b3-a611-42fa-8ebb-d0ed3d25c50a",
+               "id": "16",
+               "name": "Taiko Bridge",
+               "type": "url",
+               "url": "https://bridge.katla.taiko.xyz/"
+            }, {
+               "date_added": "13352209838428010",
+               "date_last_used": "0",
+               "guid": "0b75de82-ef2e-48ef-8495-eab8fd007f2c",
+               "id": "17",
+               "name": "Mocaverse",
+               "type": "url",
+               "url": "https://www.mocaverse.xyz/user-board"
+            }, {
+               "date_added": "13352214212215179",
+               "date_last_used": "0",
+               "guid": "568b301b-54b2-4438-9e55-67a7be922aea",
+               "id": "18",
+               "name": "Venom Blockchain Testnet Campaign",
+               "type": "url",
+               "url": "https://venom.network/tasks/"
+            }, {
+               "date_added": "13352650010832661",
+               "date_last_used": "0",
+               "guid": "36efaf61-9a72-4b02-81cf-3196d2852c2e",
+               "id": "19",
+               "name": "Concrete Protocol Waitlist",
+               "type": "url",
+               "url": "https://concrete.deform.cc/waitlist/?referral=3g5YUxKDecNQ"
+            }, {
+               "date_added": "13352650028881554",
+               "date_last_used": "0",
+               "guid": "df56e7ec-802a-4529-9f37-c0a9a1f8b340",
+               "id": "20",
+               "name": "MON Missions",
+               "type": "url",
+               "url": "https://app.monprotocol.ai/questing"
+            }, {
+               "date_added": "13352650066809613",
+               "date_last_used": "0",
+               "guid": "79cb6bc8-6a28-48cf-befb-3890d6137a42",
+               "id": "21",
+               "name": "Echo",
+               "type": "url",
+               "url": "https://echo.xyz/"
+            }, {
+               "date_added": "13352650082510887",
+               "date_last_used": "0",
+               "guid": "0024ceec-0ab0-44a9-a7ac-b50ddb132f86",
+               "id": "22",
+               "name": "",
+               "type": "url",
+               "url": "https://supra.com/blastoff"
+            }, {
+               "date_added": "13349249903585396",
+               "date_last_used": "0",
+               "guid": "fe4b3903-6b96-441d-992d-fca23647a3fe",
+               "id": "23",
+               "name": "Crypto Bunkie",
+               "type": "url",
+               "url": "https://cryptobunkie.com/"
+            }, {
+               "date_added": "13349649951356588",
+               "date_last_used": "0",
+               "guid": "e26dd029-0488-40f4-aaf4-65fb9b914eeb",
+               "id": "24",
+               "name": "Reserve",
+               "type": "url",
+               "url": "https://www.setter.co/reserve"
+            }, {
+               "date_added": "13353421610002273",
+               "date_last_used": "0",
+               "guid": "7dc8de74-1d86-4f2e-a017-00e89c162d49",
+               "id": "25",
+               "name": "Grass: Track Your Rewards",
+               "type": "url",
+               "url": "https://app.getgrass.io/dashboard"
+            }, {
+               "date_added": "13353498472505994",
+               "date_last_used": "0",
+               "guid": "477b40bf-6ae9-4d24-8be4-ee8ba8a68f62",
+               "id": "26",
+               "name": "Airdrops | Nibiru Chain",
+               "type": "url",
+               "url": "https://nibiru.fi/airdrops"
+            }, {
+               "date_added": "13354015572696196",
+               "date_last_used": "0",
+               "guid": "ab2d97a5-8a4f-45ef-9cdd-d292beb6dc4f",
+               "id": "27",
+               "name": "GOMBLE Airdrop",
+               "type": "url",
+               "url": "https://airdrop.gomble.io/dare"
+            }, {
+               "date_added": "13354088858742290",
+               "date_last_used": "0",
+               "guid": "954f9307-608b-468f-8cc1-bc4f747ebca4",
+               "id": "28",
+               "name": "GOMBLE Airdrop",
+               "type": "url",
+               "url": "https://airdrop.gomble.io/airdrop"
+            }, {
+               "date_added": "13354350443616117",
+               "date_last_used": "0",
+               "guid": "e7cf5544-ebc8-4a28-a3bf-c4db861cec89",
+               "id": "29",
+               "name": "BlockGames",
+               "type": "url",
+               "url": "https://blockgames.app/games"
+            }, {
+               "date_added": "13354402056033771",
+               "date_last_used": "0",
+               "guid": "e2c4b88d-6ef2-4840-8f6e-d990d8e256a2",
+               "id": "30",
+               "name": "goerli.eigenlayer.xyz/token",
+               "type": "url",
+               "url": "https://goerli.eigenlayer.xyz/token"
+            }, {
+               "date_added": "13355055293097631",
+               "date_last_used": "0",
+               "guid": "092a1e23-bfd9-48c5-922d-b313b2e0756e",
+               "id": "31",
+               "name": "Your Portfolio – Parcl",
+               "type": "url",
+               "url": "https://app.parcl.co/portfolio"
+            }, {
+               "date_added": "13355141761855626",
+               "date_last_used": "0",
+               "guid": "0b9f0915-cced-4b00-8025-c9f36585ee0f",
+               "id": "32",
+               "name": "Ghost Gang",
+               "type": "url",
+               "url": "https://airdrop.ghostgang.fun/airdrop"
+            }, {
+               "date_added": "13355341124947591",
+               "date_last_used": "0",
+               "guid": "ddb68dad-06cf-474f-ab7a-fb50439a582e",
+               "id": "33",
+               "name": "SPEPE",
+               "type": "url",
+               "url": "https://spepe.fun/N5RIS#drop"
+            }, {
+               "date_added": "13355475287060230",
+               "date_last_used": "0",
+               "guid": "83c25729-43e2-4b28-bddf-7135755b0dad",
+               "id": "34",
+               "name": "DOP Testnet",
+               "type": "url",
+               "url": "https://doptest.dop.org/dashboard"
+            }, {
+               "date_added": "13355341197594831",
+               "date_last_used": "0",
+               "guid": "f8e43b79-0152-4469-964c-566c3e4b74e1",
+               "id": "35",
+               "name": "BitCraft Prelaunch Hub",
+               "type": "url",
+               "url": "https://hub.bitcraftonline.com/modules/overview"
+            }, {
+               "date_added": "13355482186399195",
+               "date_last_used": "0",
+               "guid": "e1a40f4d-655b-4a25-8158-42d8ff8a3891",
+               "id": "36",
+               "name": "Lava Points | Magma",
+               "type": "url",
+               "url": "https://points.lavanet.xyz/profile"
+            }, {
+               "date_added": "13356299774830684",
+               "date_last_used": "0",
+               "guid": "ce0919d3-faed-4962-bdd4-00d3b2773224",
+               "id": "37",
+               "name": "XION Ecosystem Exploration",
+               "type": "url",
+               "url": "https://xion.bonusblock.io/explore"
+            }, {
+               "date_added": "13356300106428979",
+               "date_last_used": "0",
+               "guid": "792884e5-6caa-46a2-b34d-2d18f72d2d32",
+               "id": "38",
+               "name": "Xterio",
+               "type": "url",
+               "url": "https://sesamelabs.xyz/xterio/?referrerCode=FiCf*H8q2oA&tab=home"
+            }, {
+               "date_added": "13356300114324858",
+               "date_last_used": "0",
+               "guid": "1bc02874-7425-4bbc-af74-7fea426893c7",
+               "id": "39",
+               "name": "Param Gaming",
+               "type": "url",
+               "url": "https://paramgaming.com/?referCode=3D578713C9#/points"
+            }, {
+               "date_added": "13356091240236398",
+               "date_last_used": "0",
+               "guid": "2e371850-43da-48d9-addd-085d06129c72",
+               "id": "40",
+               "name": "Side Quests",
+               "type": "url",
+               "url": "https://sidequest.rcade.game/quests"
+            }, {
+               "date_added": "13357116719837522",
+               "date_last_used": "0",
+               "guid": "831fce20-45c4-4c64-b805-6a708a4ccb26",
+               "id": "41",
+               "name": "Pump! Points Market",
+               "type": "url",
+               "url": "https://pump.markets/score"
+            }, {
+               "date_added": "13357126041249647",
+               "date_last_used": "0",
+               "guid": "ec56513b-21ab-4a54-93d3-a61736a24c70",
+               "id": "42",
+               "name": "Ninja Blaze - Blockchain online games",
+               "type": "url",
+               "url": "https://app.blaze.ninja/roshambo"
+            }, {
+               "date_added": "13357701620198187",
+               "date_last_used": "0",
+               "guid": "1176aa6f-8210-4cf5-b39c-36cfa5b0141e",
+               "id": "43",
+               "name": "CyberEthanol",
+               "type": "url",
+               "url": "https://cyberethanol.com/r48313"
+            }, {
+               "date_added": "13359112590878341",
+               "date_last_used": "0",
+               "guid": "a557e578-9aee-49ac-97c1-fce5a0bc3e62",
+               "id": "44",
+               "name": "Aethir Cloud Drop",
+               "type": "url",
+               "url": "https://airdrop.aethir.com/home?referralCode=ab4Twiba3dh9ylKImC8I"
+            }, {
+               "date_added": "13359131996670506",
+               "date_last_used": "0",
+               "guid": "b441a477-6eac-439d-a654-83e4d876b155",
+               "id": "45",
+               "name": "Razor DEX Interface",
+               "type": "url",
+               "url": "https://razordex.xyz/swap?chain=m2_devnet"
+            } ],
+            "date_added": "13359655653197720",
+            "date_last_used": "0",
+            "date_modified": "13359655653197720",
+            "guid": "ee87e804-90a9-47af-afbb-122ca82bd242",
+            "id": "7",
+            "name": "airdrop",
+            "type": "folder"
+         }, {
+            "children": [ {
+               "date_added": "13351593339983134",
+               "date_last_used": "0",
+               "guid": "43245c97-a8af-4a53-bd01-a31735575c16",
+               "id": "47",
+               "name": "Wordtune Workspace",
+               "type": "url",
+               "url": "https://app.wordtune.com/editor/write/195b653f-1fb5-4ff2-8533-701c3c9e0fd8"
+            }, {
+               "date_added": "13351593460128419",
+               "date_last_used": "0",
+               "guid": "fdf900f8-0d41-4a00-8e2c-921f05a0f8b2",
+               "id": "48",
+               "name": "Sonic Editor | Writesonic",
+               "type": "url",
+               "url": "https://app.writesonic.com/template/f4b5a8b2-7928-4d0c-8698-74e994ebeeb8/writing-assistant/c112da41-6217-466f-a434-edd7f4d28185?pane=templates&t=paragraph-writer-v2&h_i=f2bbccac-5566-4ef6-b0c9-07efc103fda6"
+            }, {
+               "date_added": "13351593467130371",
+               "date_last_used": "0",
+               "guid": "753a3b81-74d5-4faf-bf45-2ecc0a46fdf4",
+               "id": "49",
+               "name": "Bard",
+               "type": "url",
+               "url": "https://bard.google.com/chat/ec3b66b2a1874922"
+            }, {
+               "date_added": "13350293296135458",
+               "date_last_used": "0",
+               "guid": "cd063be0-0ff5-4eb5-8d1d-aaaecaaa4d1f",
+               "id": "50",
+               "name": "ChatGPTNew chat",
+               "type": "url",
+               "url": "https://chat.openai.com/"
+            }, {
+               "date_added": "13351756969123508",
+               "date_last_used": "0",
+               "guid": "345cd93c-0a82-440f-bbae-3c081de31f67",
+               "id": "51",
+               "name": "replit.com/@hamzamusema26/Nodejs?run=",
+               "type": "url",
+               "url": "https://replit.com/@hamzamusema26/Nodejs?run="
+            }, {
+               "date_added": "13351756989663049",
+               "date_last_used": "0",
+               "guid": "a47df97d-8da0-4edb-b245-ad4cb56160d5",
+               "id": "52",
+               "name": "Home - Replit",
+               "type": "url",
+               "url": "https://replit.com/~"
+            }, {
+               "date_added": "13355699349250956",
+               "date_last_used": "0",
+               "guid": "5667571c-880e-4dbd-986e-d5dd98724d30",
+               "id": "53",
+               "name": "Bypass | HIX.AI",
+               "type": "url",
+               "url": "https://hix.ai/app/bypass-ai-detection/dashboard"
+            }, {
+               "date_added": "13356956357039412",
+               "date_last_used": "0",
+               "guid": "2b7de98f-2702-40a2-98b5-cfde23b26ec8",
+               "id": "54",
+               "name": "AI paper writer: free online tool for student | Aithor",
+               "type": "url",
+               "url": "https://aithor.com/paper-writer"
+            } ],
+            "date_added": "13359655653205169",
+            "date_last_used": "0",
+            "date_modified": "13359655653205169",
+            "guid": "4607a0e4-1518-42e3-880a-7f37b1ee46d3",
+            "id": "46",
+            "name": "AI tools",
+            "type": "folder"
+         } ],
+         "date_added": "13399908355077866",
+         "date_last_used": "0",
+         "date_modified": "0",
+         "guid": "82b081ec-3dd3-529c-8475-ab6c344590dd",
+         "id": "2",
+         "name": "Other bookmarks",
+         "type": "folder"
+      },
+      "synced": {
+         "children": [  ],
+         "date_added": "13399908355077866",
+         "date_last_used": "0",
+         "date_modified": "0",
+         "guid": "4cf2e351-0e85-532b-bb37-df045d8f8d0f",
+         "id": "3",
+         "name": "Mobile bookmarks",
+         "type": "folder"
+      }
+   },
+   "version": 1
+}
