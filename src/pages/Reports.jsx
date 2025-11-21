@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box,
   Typography,
@@ -11,103 +11,732 @@ import {
   Avatar,
   ListItemText,
   Button,
+  MenuItem,
+  Select,
+  FormControl,
+  InputLabel,
+  CircularProgress,
+  Alert,
+  Divider,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Switch,
+  FormControlLabel,
+  Chip,
+  Badge,
+  IconButton,
 } from '@mui/material';
 import {
   Analytics,
   Inventory2,
   Warning,
   TrendingUp,
+  FileDownload,
+  Assessment,
+  FilterList,
+  Clear,
+  AddCircle,
 } from '@mui/icons-material';
-import {
-  LineChart,
-  Line,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from 'recharts';
 import DashboardLayout from '../components/DashboardLayout';
-import { useGetLowStockReportQuery, useGetSalesReportQuery } from '../store/api/reportsApi';
+import { useGetLowStockReportQuery } from '../store/api/reportsApi';
+import { useGetUsersQuery } from '../store/api/usersApi';
+import apiService from '../services/api';
 
 const Reports = () => {
   const { data: lowStockProducts = [] } = useGetLowStockReportQuery({ threshold: 5 });
-  const { data: salesReport } = useGetSalesReportQuery();
+  const { data: users = [] } = useGetUsersQuery();
+  const [exportPeriod, setExportPeriod] = useState('monthly');
+  const [exporting, setExporting] = useState(null);
+  const [exportError, setExportError] = useState('');
 
-  // Sample chart data - replace with actual data from API
-  const salesData = [
-    { name: 'Jan', sales: 4000 },
-    { name: 'Feb', sales: 3000 },
-    { name: 'Mar', sales: 2000 },
-    { name: 'Apr', sales: 2780 },
-    { name: 'May', sales: 1890 },
-    { name: 'Jun', sales: 2390 },
+  // Restock dialog state
+  const [restockDialogOpen, setRestockDialogOpen] = useState(false);
+  const [selectedProductForRestock, setSelectedProductForRestock] = useState(null);
+  const [restockQuantity, setRestockQuantity] = useState('');
+  const [restockLocation, setRestockLocation] = useState('');
+  const [restockError, setRestockError] = useState('');
+  const [restockSuccess, setRestockSuccess] = useState('');
+  const [restocking, setRestocking] = useState(false);
+
+  // Filter state management
+  const [filterDialogOpen, setFilterDialogOpen] = useState(false);
+  const [selectedReportType, setSelectedReportType] = useState(null);
+  
+  // Common filter states
+  const [categories, setCategories] = useState([]);
+  const [brands, setBrands] = useState([]);
+  const [availableBrands, setAvailableBrands] = useState([]);
+  const [selectedCategoryPath, setSelectedCategoryPath] = useState([]);
+  const [selectedBrandId, setSelectedBrandId] = useState('');
+  const [selectedBrandIds, setSelectedBrandIds] = useState([]);
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [period, setPeriod] = useState('');
+  const [date, setDate] = useState('');
+  const [includeDescendants, setIncludeDescendants] = useState(true);
+  const [allowEmpty, setAllowEmpty] = useState(false);
+  
+  // Report-specific filter states
+  const [employeeId, setEmployeeId] = useState('');
+  const [expenseType, setExpenseType] = useState('');
+  const [createdBy, setCreatedBy] = useState('');
+  const [sku, setSku] = useState('');
+  const [location, setLocation] = useState('');
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [threshold, setThreshold] = useState(10);
+  const [productIds, setProductIds] = useState('');
+
+  // Store filters for each report type
+  const [reportFilters, setReportFilters] = useState({
+    sales: {},
+    expenses: {},
+    profit: {},
+    products: {},
+    stock: {},
+  });
+
+  // Restock handler
+  const handleOpenRestockDialog = (product) => {
+    setSelectedProductForRestock(product);
+    setRestockQuantity('');
+    setRestockLocation('');
+    setRestockError('');
+    setRestockSuccess('');
+    setRestockDialogOpen(true);
+  };
+
+  const handleCloseRestockDialog = () => {
+    setRestockDialogOpen(false);
+    setSelectedProductForRestock(null);
+    setRestockQuantity('');
+    setRestockLocation('');
+    setRestockError('');
+    setRestockSuccess('');
+  };
+
+  const handleRestock = async () => {
+    setRestockError('');
+    setRestocking(true);
+
+    if (!selectedProductForRestock) {
+      setRestockError('No product selected');
+      setRestocking(false);
+      return;
+    }
+
+    if (!restockQuantity || parseFloat(restockQuantity) <= 0) {
+      setRestockError('Quantity must be greater than 0');
+      setRestocking(false);
+      return;
+    }
+
+    try {
+      const productId = selectedProductForRestock.id || selectedProductForRestock.product_id;
+      await apiService.addStock({
+        product_id: productId,
+        quantity: parseInt(restockQuantity),
+        location: restockLocation.trim() || null,
+      });
+
+      setRestockSuccess('Stock added successfully');
+      handleCloseRestockDialog();
+      // Refresh low stock products list by refetching the query
+      window.location.reload(); // Simple refresh, or you could use query invalidation
+      setTimeout(() => setRestockSuccess(''), 3000);
+    } catch (err) {
+      setRestockError(err?.message || 'Failed to add stock');
+      console.error('Restock error:', err);
+    } finally {
+      setRestocking(false);
+    }
+  };
+
+  // Load categories and brands for filters
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [catsData, brandsData] = await Promise.all([
+          apiService.getCategories(null, true),
+          apiService.getBrands(),
+        ]);
+        setCategories(catsData);
+        setBrands(brandsData);
+        setAvailableBrands(brandsData);
+      } catch (err) {
+        console.error('Error loading categories and brands:', err);
+      }
+    };
+    loadData();
+  }, []);
+
+  // Helper functions for category hierarchy
+  const normalizeId = (id) => {
+    if (!id) return null;
+    return typeof id === 'string' ? parseInt(id) : id;
+  };
+
+  const getRootCategories = () => {
+    return categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+  };
+
+  const getChildren = (parentId) => {
+    const parentIdNum = normalizeId(parentId);
+    return categories.filter(cat => {
+      const catParentId = normalizeId(cat.parent_id);
+      return catParentId === parentIdNum;
+    });
+  };
+
+  const selectedCategoryId = selectedCategoryPath.length > 0 
+    ? selectedCategoryPath[selectedCategoryPath.length - 1] 
+    : '';
+
+  // Filter available brands based on selected category
+  useEffect(() => {
+    if (!selectedCategoryId) {
+      setAvailableBrands(brands);
+      return;
+    }
+
+    const categoryIdNum = normalizeId(selectedCategoryId);
+    const filtered = brands.filter(brand => {
+      const brandCategoryId = normalizeId(brand.category_id);
+      return brandCategoryId === categoryIdNum;
+    });
+    setAvailableBrands(filtered);
+
+    // Reset brand selection if it doesn't belong to the new category
+    if (selectedBrandId) {
+      const selectedBrand = brands.find(b => normalizeId(b.id) === normalizeId(selectedBrandId));
+      if (selectedBrand) {
+        const brandCategoryId = normalizeId(selectedBrand.category_id);
+        if (brandCategoryId !== categoryIdNum) {
+          setSelectedBrandId('');
+        }
+      } else {
+        setSelectedBrandId('');
+      }
+    }
+  }, [selectedCategoryId, brands]);
+
+  const handleCategorySelect = (categoryId, level) => {
+    const newPath = selectedCategoryPath.slice(0, level);
+    if (categoryId) {
+      newPath[level] = categoryId;
+    }
+    setSelectedCategoryPath(newPath);
+    setSelectedBrandId('');
+    setSelectedBrandIds([]);
+  };
+
+  // Expense types
+  const expenseTypes = [
+    'Transportation',
+    'Rental',
+    'HR',
+    'Utilities',
+    'Marketing',
+    'Office Supplies',
+    'Maintenance',
+    'Insurance',
+    'Taxes',
+    'Other',
   ];
 
-  const topProducts = [
-    { name: 'Laptop', sold: 150, revenue: 75000 },
-    { name: 'Mouse', sold: 300, revenue: 15000 },
-    { name: 'Keyboard', sold: 200, revenue: 20000 },
-  ];
+  const handleOpenFilterDialog = (reportType) => {
+    setSelectedReportType(reportType);
+    // Load saved filters for this report type
+    const savedFilters = reportFilters[reportType] || {};
+    setSelectedCategoryPath(savedFilters.categoryPath || []);
+    setSelectedBrandId(savedFilters.brandId || '');
+    setSelectedBrandIds(savedFilters.brandIds || []);
+    setFromDate(savedFilters.fromDate || '');
+    setToDate(savedFilters.toDate || '');
+    setPeriod(savedFilters.period || '');
+    setDate(savedFilters.date || '');
+    setIncludeDescendants(savedFilters.includeDescendants !== false);
+    setAllowEmpty(savedFilters.allowEmpty || false);
+    setEmployeeId(savedFilters.employeeId || '');
+    setExpenseType(savedFilters.expenseType || '');
+    setCreatedBy(savedFilters.createdBy || '');
+    setSku(savedFilters.sku || '');
+    setLocation(savedFilters.location || '');
+    setLowStockOnly(savedFilters.lowStockOnly || false);
+    setThreshold(savedFilters.threshold || 10);
+    setProductIds(savedFilters.productIds || '');
+    setFilterDialogOpen(true);
+  };
+
+  const handleCloseFilterDialog = () => {
+    setFilterDialogOpen(false);
+    setSelectedReportType(null);
+  };
+
+  const handleClearFilters = () => {
+    setSelectedCategoryPath([]);
+    setSelectedBrandId('');
+    setSelectedBrandIds([]);
+    setFromDate('');
+    setToDate('');
+    setPeriod('');
+    setDate('');
+    setIncludeDescendants(true);
+    setAllowEmpty(false);
+    setEmployeeId('');
+    setExpenseType('');
+    setCreatedBy('');
+    setSku('');
+    setLocation('');
+    setLowStockOnly(false);
+    setThreshold(10);
+    setProductIds('');
+  };
+
+  const handleApplyFilters = () => {
+    if (!selectedReportType) return;
+
+    const filters = {
+      categoryPath: selectedCategoryPath,
+      brandId: selectedBrandId,
+      brandIds: selectedBrandIds,
+      fromDate,
+      toDate,
+      period,
+      date,
+      includeDescendants,
+      allowEmpty,
+      employeeId,
+      expenseType,
+      createdBy,
+      sku,
+      location,
+      lowStockOnly,
+      threshold,
+      productIds,
+    };
+
+    setReportFilters(prev => ({
+      ...prev,
+      [selectedReportType]: filters,
+    }));
+
+    handleCloseFilterDialog();
+  };
+
+  const buildFilterObject = (reportType) => {
+    const savedFilters = reportFilters[reportType] || {};
+    const filters = {};
+
+    // Category filter
+    if (savedFilters.categoryPath && savedFilters.categoryPath.length > 0) {
+      const categoryId = savedFilters.categoryPath[savedFilters.categoryPath.length - 1];
+      filters.category_id = categoryId;
+      // Only send include_descendants when explicitly set to false
+      // When true or default, don't send it (backend defaults to including descendants)
+      if (savedFilters.includeDescendants === false) {
+        filters.include_descendants = false;
+      }
+      // Don't send include_descendants when it's true or default - let backend use default behavior
+    }
+
+    // Brand filters - only add if they have values
+    if (savedFilters.brandIds && Array.isArray(savedFilters.brandIds) && savedFilters.brandIds.length > 0) {
+      filters.brand_ids = savedFilters.brandIds.join(',');
+    } else if (savedFilters.brandId && savedFilters.brandId !== '') {
+      filters.brand_id = savedFilters.brandId;
+    }
+
+    // Product IDs - only add if not empty
+    if (savedFilters.productIds && savedFilters.productIds.trim() !== '') {
+      filters.product_ids = savedFilters.productIds.trim();
+    }
+
+    // Date range - only add if they have values
+    if (savedFilters.fromDate && savedFilters.fromDate !== '') {
+      filters.from = savedFilters.fromDate;
+    }
+    if (savedFilters.toDate && savedFilters.toDate !== '') {
+      filters.to = savedFilters.toDate;
+    }
+    if (savedFilters.period && savedFilters.period !== '') {
+      filters.period = savedFilters.period;
+    }
+    if (savedFilters.date && savedFilters.date !== '') {
+      filters.date = savedFilters.date;
+    }
+
+    // Report-specific filters
+    if (reportType === 'sales' || reportType === 'profit') {
+      if (savedFilters.employeeId && savedFilters.employeeId !== '') {
+        filters.employee_id = savedFilters.employeeId;
+      }
+    }
+    if (reportType === 'expenses') {
+      if (savedFilters.expenseType && savedFilters.expenseType !== '') {
+        filters.expense_type = savedFilters.expenseType;
+      }
+      if (savedFilters.createdBy && savedFilters.createdBy !== '') {
+        filters.created_by = savedFilters.createdBy;
+      }
+    }
+    if (reportType === 'products') {
+      if (savedFilters.sku && savedFilters.sku.trim() !== '') {
+        filters.sku = savedFilters.sku.trim();
+      }
+    }
+    if (reportType === 'stock') {
+      if (savedFilters.location && savedFilters.location.trim() !== '') {
+        filters.location = savedFilters.location.trim();
+      }
+      if (savedFilters.lowStockOnly === true) {
+        filters.low_stock_only = true;
+        if (savedFilters.threshold && savedFilters.threshold > 0) {
+          filters.threshold = savedFilters.threshold;
+        }
+      }
+    }
+
+    // Allow empty - only send when explicitly true
+    if (savedFilters.allowEmpty === true) {
+      filters.allow_empty = true;
+    }
+
+    return filters;
+  };
+
+  const getActiveFiltersCount = (reportType) => {
+    const filters = reportFilters[reportType] || {};
+    let count = 0;
+    if (filters.categoryPath && filters.categoryPath.length > 0) count++;
+    if (filters.brandId || (filters.brandIds && filters.brandIds.length > 0)) count++;
+    if (filters.productIds) count++;
+    if (filters.fromDate || filters.toDate) count++;
+    if (filters.period) count++;
+    if (filters.employeeId) count++;
+    if (filters.expenseType) count++;
+    if (filters.createdBy) count++;
+    if (filters.sku) count++;
+    if (filters.location) count++;
+    if (filters.lowStockOnly) count++;
+    return count;
+  };
+
+  const handleRemoveFilter = (reportType, filterKey) => {
+    setReportFilters(prev => {
+      const updated = { ...prev[reportType] };
+      delete updated[filterKey];
+      return { ...prev, [reportType]: updated };
+    });
+  };
+
+  const handleExport = async (reportType) => {
+    setExporting(reportType);
+    setExportError('');
+
+    try {
+      let blob;
+      let filename;
+      const filters = buildFilterObject(reportType);
+
+      // Debug logging
+      console.log(`[${reportType}] Export filters:`, filters);
+      console.log(`[${reportType}] Saved filters:`, reportFilters[reportType]);
+
+      switch (reportType) {
+        case 'sales':
+          blob = await apiService.exportSalesReportExcel(filters);
+          filename = `sales_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          break;
+        case 'expenses':
+          blob = await apiService.exportExpensesReportExcel(filters);
+          filename = `expenses_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          break;
+        case 'profit':
+          blob = await apiService.exportProfitReportExcel(filters);
+          filename = `profit_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          break;
+        case 'products':
+          blob = await apiService.exportProductsReportExcel(filters);
+          filename = `products_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          break;
+        case 'stock':
+          blob = await apiService.exportStockReportExcel(filters);
+          filename = `stock_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          break;
+        default:
+          throw new Error('Invalid report type');
+      }
+
+      apiService.downloadBlob(blob, filename);
+    } catch (err) {
+      // Handle 404 for empty reports
+      if (err?.response?.status === 404) {
+        setExportError(err?.response?.data?.message || `No data available for ${reportType} report with selected filters. Try adjusting your filters or enable "Allow Empty Reports" in filter options.`);
+      } else {
+        setExportError(err?.message || `Failed to export ${reportType} report`);
+      }
+      console.error('Export error:', err);
+    } finally {
+      setExporting(null);
+    }
+  };
 
   return (
     <DashboardLayout>
-      <Typography variant="h4" fontWeight="bold" gutterBottom>
-        Reports & Analytics
-      </Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+        <Typography variant="h4" fontWeight="bold">
+          Reports & Analytics
+        </Typography>
+        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+          <FormControl size="small" sx={{ minWidth: 120 }}>
+            <InputLabel>Period</InputLabel>
+            <Select
+              value={exportPeriod}
+              label="Period"
+              onChange={(e) => setExportPeriod(e.target.value)}
+            >
+              <MenuItem value="daily">Daily</MenuItem>
+              <MenuItem value="weekly">Weekly</MenuItem>
+              <MenuItem value="monthly">Monthly</MenuItem>
+              <MenuItem value="yearly">Yearly</MenuItem>
+            </Select>
+          </FormControl>
+        </Box>
+      </Box>
+
+      {exportError && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setExportError('')}>
+          {exportError}
+        </Alert>
+      )}
+
+      {/* Excel Export Section */}
+      <Card sx={{ mb: 3 }}>
+        <CardContent>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+            <FileDownload color="primary" />
+            <Typography variant="h6" fontWeight="bold">
+              Export Reports to Excel
+            </Typography>
+          </Box>
+          {/* Active Filters Display */}
+          {Object.keys(reportFilters).some(type => getActiveFiltersCount(type) > 0) && (
+            <Box sx={{ mb: 2, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              {['sales', 'expenses', 'profit', 'products', 'stock'].map((type) => {
+                const count = getActiveFiltersCount(type);
+                if (count === 0) return null;
+                const filters = reportFilters[type] || {};
+                return (
+                  <Box key={type} sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center' }}>
+                    <Typography variant="caption" fontWeight="bold" sx={{ mr: 0.5 }}>
+                      {type.charAt(0).toUpperCase() + type.slice(1)}:
+                    </Typography>
+                    {filters.categoryPath && filters.categoryPath.length > 0 && (
+                      <Chip
+                        label={`Category (${filters.categoryPath.length} levels)`}
+                        size="small"
+                        onDelete={() => handleRemoveFilter(type, 'categoryPath')}
+                      />
+                    )}
+                    {(filters.brandId || (filters.brandIds && filters.brandIds.length > 0)) && (
+                      <Chip
+                        label={filters.brandIds?.length > 0 ? `${filters.brandIds.length} Brands` : 'Brand'}
+                        size="small"
+                        onDelete={() => {
+                          handleRemoveFilter(type, 'brandId');
+                          handleRemoveFilter(type, 'brandIds');
+                        }}
+                      />
+                    )}
+                    {filters.fromDate && (
+                      <Chip
+                        label={`From: ${filters.fromDate}`}
+                        size="small"
+                        onDelete={() => handleRemoveFilter(type, 'fromDate')}
+                      />
+                    )}
+                    {filters.toDate && (
+                      <Chip
+                        label={`To: ${filters.toDate}`}
+                        size="small"
+                        onDelete={() => handleRemoveFilter(type, 'toDate')}
+                      />
+                    )}
+                    {filters.period && (
+                      <Chip
+                        label={`Period: ${filters.period}`}
+                        size="small"
+                        onDelete={() => handleRemoveFilter(type, 'period')}
+                      />
+                    )}
+                    {filters.employeeId && (
+                      <Chip
+                        label="Employee"
+                        size="small"
+                        onDelete={() => handleRemoveFilter(type, 'employeeId')}
+                      />
+                    )}
+                    {filters.expenseType && (
+                      <Chip
+                        label={`Type: ${filters.expenseType}`}
+                        size="small"
+                        onDelete={() => handleRemoveFilter(type, 'expenseType')}
+                      />
+                    )}
+                    {filters.sku && (
+                      <Chip
+                        label={`SKU: ${filters.sku}`}
+                        size="small"
+                        onDelete={() => handleRemoveFilter(type, 'sku')}
+                      />
+                    )}
+                    {filters.location && (
+                      <Chip
+                        label={`Location: ${filters.location}`}
+                        size="small"
+                        onDelete={() => handleRemoveFilter(type, 'location')}
+                      />
+                    )}
+                    {filters.lowStockOnly && (
+                      <Chip
+                        label="Low Stock Only"
+                        size="small"
+                        onDelete={() => handleRemoveFilter(type, 'lowStockOnly')}
+                      />
+                    )}
+                  </Box>
+                );
+              })}
+            </Box>
+          )}
+
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6} md={4}>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button
+                  variant="outlined"
+                  fullWidth
+                  startIcon={exporting === 'sales' ? <CircularProgress size={16} /> : <FileDownload />}
+                  onClick={() => handleExport('sales')}
+                  disabled={exporting !== null}
+                  sx={{ justifyContent: 'flex-start', flex: 1 }}
+                >
+                  Export Sales Report
+                </Button>
+                <Badge badgeContent={getActiveFiltersCount('sales')} color="primary">
+                  <IconButton
+                    onClick={() => handleOpenFilterDialog('sales')}
+                    color="primary"
+                    size="small"
+                  >
+                    <FilterList />
+                  </IconButton>
+                </Badge>
+              </Box>
+            </Grid>
+            <Grid item xs={12} sm={6} md={4}>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button
+                  variant="outlined"
+                  fullWidth
+                  startIcon={exporting === 'expenses' ? <CircularProgress size={16} /> : <FileDownload />}
+                  onClick={() => handleExport('expenses')}
+                  disabled={exporting !== null}
+                  sx={{ justifyContent: 'flex-start', flex: 1 }}
+                >
+                  Export Expenses Report
+                </Button>
+                <Badge badgeContent={getActiveFiltersCount('expenses')} color="primary">
+                  <IconButton
+                    onClick={() => handleOpenFilterDialog('expenses')}
+                    color="primary"
+                    size="small"
+                  >
+                    <FilterList />
+                  </IconButton>
+                </Badge>
+              </Box>
+            </Grid>
+            <Grid item xs={12} sm={6} md={4}>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button
+                  variant="outlined"
+                  fullWidth
+                  startIcon={exporting === 'profit' ? <CircularProgress size={16} /> : <FileDownload />}
+                  onClick={() => handleExport('profit')}
+                  disabled={exporting !== null}
+                  sx={{ justifyContent: 'flex-start', flex: 1 }}
+                >
+                  Export Profit Report
+                </Button>
+                <Badge badgeContent={getActiveFiltersCount('profit')} color="primary">
+                  <IconButton
+                    onClick={() => handleOpenFilterDialog('profit')}
+                    color="primary"
+                    size="small"
+                  >
+                    <FilterList />
+                  </IconButton>
+                </Badge>
+              </Box>
+            </Grid>
+            <Grid item xs={12} sm={6} md={4}>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button
+                  variant="outlined"
+                  fullWidth
+                  startIcon={exporting === 'products' ? <CircularProgress size={16} /> : <FileDownload />}
+                  onClick={() => handleExport('products')}
+                  disabled={exporting !== null}
+                  sx={{ justifyContent: 'flex-start', flex: 1 }}
+                >
+                  Export Products Report
+                </Button>
+                <Badge badgeContent={getActiveFiltersCount('products')} color="primary">
+                  <IconButton
+                    onClick={() => handleOpenFilterDialog('products')}
+                    color="primary"
+                    size="small"
+                  >
+                    <FilterList />
+                  </IconButton>
+                </Badge>
+              </Box>
+            </Grid>
+            <Grid item xs={12} sm={6} md={4}>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <Button
+                  variant="outlined"
+                  fullWidth
+                  startIcon={exporting === 'stock' ? <CircularProgress size={16} /> : <FileDownload />}
+                  onClick={() => handleExport('stock')}
+                  disabled={exporting !== null}
+                  sx={{ justifyContent: 'flex-start', flex: 1 }}
+                >
+                  Export Stock Report
+                </Button>
+                <Badge badgeContent={getActiveFiltersCount('stock')} color="primary">
+                  <IconButton
+                    onClick={() => handleOpenFilterDialog('stock')}
+                    color="primary"
+                    size="small"
+                  >
+                    <FilterList />
+                  </IconButton>
+                </Badge>
+              </Box>
+            </Grid>
+          </Grid>
+          <Typography variant="caption" color="text.secondary" sx={{ mt: 2, display: 'block' }}>
+            Note: Click the filter icon next to each report to apply advanced filters. Sales, Expenses, and Profit reports support period-based filtering. Products and Stock reports support category, brand, and other filters.
+          </Typography>
+        </CardContent>
+      </Card>
 
       <Grid container spacing={3} sx={{ mt: 2 }}>
-        <Grid item xs={12} md={8}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" fontWeight="bold" gutterBottom>
-                Sales Overview
-              </Typography>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={salesData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="sales" stroke="#0CC7E8" strokeWidth={2} />
-                </LineChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </Grid>
-
-        <Grid item xs={12} md={4}>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" fontWeight="bold" gutterBottom>
-                Top Products
-              </Typography>
-              <List>
-                {topProducts.map((product, index) => (
-                  <ListItem key={index}>
-                    <ListItemAvatar>
-                      <Avatar sx={{ bgcolor: 'primary.main' }}>
-                        <Inventory2 />
-                      </Avatar>
-                    </ListItemAvatar>
-                    <ListItemText
-                      primary={product.name}
-                      secondary={`${product.sold} units sold`}
-                    />
-                    <Typography variant="h6" color="primary" fontWeight="bold">
-                      ${product.revenue.toLocaleString()}
-                    </Typography>
-                  </ListItem>
-                ))}
-              </List>
-            </CardContent>
-          </Card>
-        </Grid>
-
         <Grid item xs={12}>
           <Card>
             <CardContent>
@@ -131,7 +760,13 @@ const Reports = () => {
                         primary={product.name || 'Unknown Product'}
                         secondary={`Current stock: ${product.quantity || 0} units`}
                       />
-                      <Button variant="outlined" size="small">
+                      <Button 
+                        variant="outlined" 
+                        size="small"
+                        color="success"
+                        startIcon={<AddCircle />}
+                        onClick={() => handleOpenRestockDialog(product)}
+                      >
                         Restock
                       </Button>
                     </ListItem>
@@ -142,9 +777,392 @@ const Reports = () => {
           </Card>
         </Grid>
       </Grid>
+
+      {/* Filter Dialog */}
+      <Dialog open={filterDialogOpen} onClose={handleCloseFilterDialog} maxWidth="md" fullWidth>
+        <DialogTitle>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="h6" fontWeight="bold">
+              Filter {selectedReportType ? selectedReportType.charAt(0).toUpperCase() + selectedReportType.slice(1) : ''} Report
+            </Typography>
+            <IconButton onClick={handleCloseFilterDialog} size="small">
+              <Clear />
+            </IconButton>
+          </Box>
+        </DialogTitle>
+        <DialogContent>
+          <Grid container spacing={2} sx={{ mt: 1 }}>
+            {/* Category Filters - for Sales, Profit, Products, Stock */}
+            {(selectedReportType === 'sales' || selectedReportType === 'profit' || selectedReportType === 'products' || selectedReportType === 'stock') && (
+              <>
+                {/* Level 1: Root Categories */}
+                <Grid item xs={12} md={selectedCategoryId ? 6 : 12}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Category Level 1"
+                    value={selectedCategoryPath[0] || ''}
+                    onChange={(e) => handleCategorySelect(e.target.value, 0)}
+                  >
+                    <MenuItem value="">All Categories</MenuItem>
+                    {getRootCategories().map((category) => (
+                      <MenuItem key={category.id} value={category.id}>
+                        {category.name}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+
+                {/* Dynamic Subcategory Filters */}
+                {selectedCategoryPath.map((parentCategoryId, level) => {
+                  const parentCategory = categories.find(c => normalizeId(c.id) === normalizeId(parentCategoryId));
+                  if (!parentCategory) return null;
+                  const children = getChildren(parentCategoryId);
+                  if (children.length === 0) return null;
+
+                  return (
+                    <Grid item xs={12} md={6} key={`level-${level + 2}`}>
+                      <TextField
+                        fullWidth
+                        select
+                        label={`Category Level ${level + 2}`}
+                        value={selectedCategoryPath[level + 1] || ''}
+                        onChange={(e) => handleCategorySelect(e.target.value, level + 1)}
+                      >
+                        <MenuItem value="">All Subcategories</MenuItem>
+                        {children.map((category) => (
+                          <MenuItem key={category.id} value={category.id}>
+                            {category.name}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    </Grid>
+                  );
+                })}
+
+                {/* Brand Filter */}
+                {selectedCategoryId && (
+                  <Grid item xs={12} md={6}>
+                    <TextField
+                      fullWidth
+                      select
+                      label="Brand"
+                      value={selectedBrandId}
+                      onChange={(e) => setSelectedBrandId(e.target.value)}
+                      disabled={availableBrands.length === 0}
+                    >
+                      <MenuItem value="">All Brands</MenuItem>
+                      {availableBrands.map((brand) => (
+                        <MenuItem key={brand.id} value={brand.id}>
+                          {brand.name}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  </Grid>
+                )}
+
+                {/* Include Descendants Toggle */}
+                {selectedCategoryId && (
+                  <Grid item xs={12}>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={includeDescendants}
+                          onChange={(e) => setIncludeDescendants(e.target.checked)}
+                        />
+                      }
+                      label="Include subcategories (descendants)"
+                    />
+                  </Grid>
+                )}
+
+                {/* Product IDs */}
+                {(selectedReportType === 'sales' || selectedReportType === 'profit' || selectedReportType === 'products' || selectedReportType === 'stock') && (
+                  <Grid item xs={12}>
+                    <TextField
+                      fullWidth
+                      label="Product IDs (comma-separated)"
+                      value={productIds}
+                      onChange={(e) => setProductIds(e.target.value)}
+                      placeholder="e.g., 1,2,3"
+                      helperText="Enter product IDs separated by commas"
+                    />
+                  </Grid>
+                )}
+              </>
+            )}
+
+            {/* Date Range Filters */}
+            <Grid item xs={12} md={6}>
+              <TextField
+                fullWidth
+                type="date"
+                label="From Date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+            <Grid item xs={12} md={6}>
+              <TextField
+                fullWidth
+                type="date"
+                label="To Date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+              />
+            </Grid>
+
+            {/* Period Filter */}
+            {(selectedReportType === 'sales' || selectedReportType === 'expenses' || selectedReportType === 'profit') && (
+              <>
+                <Grid item xs={12} md={6}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Period"
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value)}
+                  >
+                    <MenuItem value="">No Period</MenuItem>
+                    <MenuItem value="daily">Daily</MenuItem>
+                    <MenuItem value="weekly">Weekly</MenuItem>
+                    <MenuItem value="monthly">Monthly</MenuItem>
+                    <MenuItem value="quarterly">Quarterly</MenuItem>
+                    <MenuItem value="yearly">Yearly</MenuItem>
+                  </TextField>
+                </Grid>
+                {period && (
+                  <Grid item xs={12} md={6}>
+                    <TextField
+                      fullWidth
+                      type="date"
+                      label="Reference Date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      InputLabelProps={{ shrink: true }}
+                      helperText="Date to calculate period from"
+                    />
+                  </Grid>
+                )}
+              </>
+            )}
+
+            {/* Sales/Profit Specific Filters */}
+            {(selectedReportType === 'sales' || selectedReportType === 'profit') && (
+              <Grid item xs={12} md={6}>
+                <TextField
+                  fullWidth
+                  select
+                  label="Employee"
+                  value={employeeId}
+                  onChange={(e) => setEmployeeId(e.target.value)}
+                >
+                  <MenuItem value="">All Employees</MenuItem>
+                  {users.filter(u => u.role === 'employee' || u.role === 'EMPLOYEE').map((user) => (
+                    <MenuItem key={user.id} value={user.id}>
+                      {user.name || user.email}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              </Grid>
+            )}
+
+            {/* Expenses Specific Filters */}
+            {selectedReportType === 'expenses' && (
+              <>
+                <Grid item xs={12} md={6}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Expense Type"
+                    value={expenseType}
+                    onChange={(e) => setExpenseType(e.target.value)}
+                  >
+                    <MenuItem value="">All Types</MenuItem>
+                    {expenseTypes.map((type) => (
+                      <MenuItem key={type} value={type}>
+                        {type}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Created By"
+                    value={createdBy}
+                    onChange={(e) => setCreatedBy(e.target.value)}
+                  >
+                    <MenuItem value="">All Users</MenuItem>
+                    {users.map((user) => (
+                      <MenuItem key={user.id} value={user.id}>
+                        {user.name || user.email}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
+              </>
+            )}
+
+            {/* Products Specific Filters */}
+            {selectedReportType === 'products' && (
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="SKU Search"
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value)}
+                  placeholder="Enter SKU to search"
+                />
+              </Grid>
+            )}
+
+            {/* Stock Specific Filters */}
+            {selectedReportType === 'stock' && (
+              <>
+                <Grid item xs={12} md={6}>
+                  <TextField
+                    fullWidth
+                    label="Location"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="Warehouse, Store, etc."
+                  />
+                </Grid>
+                <Grid item xs={12}>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={lowStockOnly}
+                        onChange={(e) => setLowStockOnly(e.target.checked)}
+                      />
+                    }
+                    label="Low Stock Only"
+                  />
+                </Grid>
+                {lowStockOnly && (
+                  <Grid item xs={12} md={6}>
+                    <TextField
+                      fullWidth
+                      type="number"
+                      label="Threshold"
+                      value={threshold}
+                      onChange={(e) => setThreshold(parseInt(e.target.value) || 10)}
+                      inputProps={{ min: 1 }}
+                    />
+                  </Grid>
+                )}
+              </>
+            )}
+
+            {/* Allow Empty Reports */}
+            <Grid item xs={12}>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={allowEmpty}
+                    onChange={(e) => setAllowEmpty(e.target.checked)}
+                  />
+                }
+                label="Allow empty reports (export even if no data matches filters)"
+              />
+            </Grid>
+          </Grid>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleClearFilters} color="secondary">
+            Clear All
+          </Button>
+          <Button onClick={handleCloseFilterDialog}>
+            Cancel
+          </Button>
+          <Button onClick={handleApplyFilters} variant="contained">
+            Apply Filters
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Restock Dialog */}
+      <Dialog open={restockDialogOpen} onClose={handleCloseRestockDialog} maxWidth="sm" fullWidth>
+        <DialogTitle>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="h6" fontWeight="bold">
+              Restock Product
+            </Typography>
+            <IconButton onClick={handleCloseRestockDialog} size="small">
+              <Clear />
+            </IconButton>
+          </Box>
+        </DialogTitle>
+        <DialogContent>
+          {selectedProductForRestock && (
+            <Box sx={{ mt: 1 }}>
+              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+                {selectedProductForRestock.name || 'Unknown Product'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" gutterBottom>
+                Current stock: {selectedProductForRestock.quantity || 0} units
+              </Typography>
+              
+              {restockError && (
+                <Alert severity="error" sx={{ mt: 2, mb: 2 }} onClose={() => setRestockError('')}>
+                  {restockError}
+                </Alert>
+              )}
+              
+              {restockSuccess && (
+                <Alert severity="success" sx={{ mt: 2, mb: 2 }}>
+                  {restockSuccess}
+                </Alert>
+              )}
+
+              <Grid container spacing={2} sx={{ mt: 1 }}>
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    type="number"
+                    label="Quantity to Add"
+                    value={restockQuantity}
+                    onChange={(e) => setRestockQuantity(e.target.value)}
+                    inputProps={{ min: 1 }}
+                    required
+                    helperText="Enter the quantity to add to stock"
+                  />
+                </Grid>
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    label="Location (Optional)"
+                    value={restockLocation}
+                    onChange={(e) => setRestockLocation(e.target.value)}
+                    placeholder="Warehouse, Store, etc."
+                    helperText="Optional: Specify the location for this stock"
+                  />
+                </Grid>
+              </Grid>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseRestockDialog} disabled={restocking}>
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleRestock} 
+            variant="contained" 
+            color="success"
+            disabled={restocking || !restockQuantity || parseFloat(restockQuantity) <= 0}
+            startIcon={restocking ? <CircularProgress size={16} /> : <AddCircle />}
+          >
+            {restocking ? 'Adding...' : 'Add Stock'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </DashboardLayout>
   );
 };
 
 export default Reports;
-

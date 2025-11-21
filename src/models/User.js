@@ -1,6 +1,7 @@
 export const UserRole = {
+  OWNER: 'owner',
   ADMIN: 'admin',
-  STAFF: 'staff',
+  EMPLOYEE: 'employee',
 };
 
 export class User {
@@ -9,6 +10,10 @@ export class User {
     email,
     name,
     role,
+    business_id,
+    employee_id = null,
+    department = null,
+    position = null,
     phone = null,
     avatar = null,
     createdAt,
@@ -18,6 +23,10 @@ export class User {
     this.email = email;
     this.name = name;
     this.role = role;
+    this.business_id = business_id;
+    this.employee_id = employee_id;
+    this.department = department;
+    this.position = position;
     this.phone = phone;
     this.avatar = avatar;
     this.createdAt = createdAt;
@@ -29,11 +38,15 @@ export class User {
       id: json.id?.toString() || json._id?.toString(),
       email: json.email,
       name: json.name,
-      role: json.role || UserRole.STAFF,
+      role: json.role || UserRole.EMPLOYEE,
+      business_id: json.business_id || json.businessId,
+      employee_id: json.employee_id || json.employeeId || null,
+      department: json.department || null,
+      position: json.position || null,
       phone: json.phone || null,
       avatar: json.avatar || null,
-      createdAt: json.createdAt ? new Date(json.createdAt) : new Date(),
-      updatedAt: json.updatedAt ? new Date(json.updatedAt) : new Date(),
+      createdAt: json.created_at ? new Date(json.created_at) : (json.createdAt ? new Date(json.createdAt) : new Date()),
+      updatedAt: json.updated_at ? new Date(json.updated_at) : (json.updatedAt ? new Date(json.updatedAt) : new Date()),
     });
   }
 
@@ -43,15 +56,23 @@ export class User {
       email: this.email,
       name: this.name,
       role: this.role,
+      business_id: this.business_id,
+      employee_id: this.employee_id,
+      department: this.department,
+      position: this.position,
       phone: this.phone,
       avatar: this.avatar,
-      createdAt: this.createdAt.toISOString(),
-      updatedAt: this.updatedAt.toISOString(),
+      created_at: this.createdAt?.toISOString(),
+      updated_at: this.updatedAt?.toISOString(),
     };
   }
 
   get isAdmin() {
-    return this.role === UserRole.ADMIN;
+    return this.role === UserRole.ADMIN || this.role === UserRole.OWNER;
+  }
+
+  get isOwner() {
+    return this.role === UserRole.OWNER;
   }
 
   copyWith({

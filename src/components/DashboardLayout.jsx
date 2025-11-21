@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -23,6 +23,13 @@ import {
   DialogContentText,
   DialogActions,
   Button,
+  Divider,
+  Collapse,
+  Chip,
+  Avatar,
+  CircularProgress,
+  Card,
+  CardContent,
 } from '@mui/material';
 import {
   Dashboard as DashboardIcon,
@@ -34,9 +41,22 @@ import {
   Logout,
   LightMode,
   DarkMode,
+  Warehouse,
+  Category,
+  Receipt,
+  History,
+  ExpandMore,
+  ExpandLess,
+  Add,
+  Edit,
+  Delete,
+  Warning,
+  AttachMoney,
+  PriceCheck,
 } from '@mui/icons-material';
 import { toggleTheme } from '../store/slices/themeSlice';
 import { logoutUser } from '../store/slices/authSlice';
+import apiService from '../services/api';
 
 const drawerWidth = 240;
 
@@ -48,14 +68,50 @@ const DashboardLayout = ({ children }) => {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [activitiesOpen, setActivitiesOpen] = useState(false);
+  const [activities, setActivities] = useState([]);
+  const [loadingActivities, setLoadingActivities] = useState(false);
 
   const { user } = useSelector((state) => state.auth);
   const { mode } = useSelector((state) => state.theme);
 
+  // Load activities
+  useEffect(() => {
+    loadActivities();
+    // Refresh activities every 30 seconds
+    const interval = setInterval(loadActivities, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const loadActivities = async () => {
+    try {
+      setLoadingActivities(true);
+      const data = await apiService.getMyActivities();
+      // Sort by created_at descending and take first 10
+      const sorted = data
+        .sort((a, b) => {
+          const dateA = new Date(a.created_at || a.createdAt || 0);
+          const dateB = new Date(b.created_at || b.createdAt || 0);
+          return dateB - dateA;
+        })
+        .slice(0, 10);
+      setActivities(sorted);
+    } catch (err) {
+      console.error('Error loading activities:', err);
+      setActivities([]);
+    } finally {
+      setLoadingActivities(false);
+    }
+  };
+
   const menuItems = [
     { label: 'Dashboard', icon: DashboardIcon, path: '/dashboard' },
     { label: 'Products', icon: Inventory2, path: '/products' },
+    { label: 'Pricing', icon: PriceCheck, path: '/pricing' },
+    { label: 'Categories', icon: Category, path: '/categories' },
+    { label: 'Stock', icon: Warehouse, path: '/stock' },
     { label: 'Sales', icon: ShoppingCart, path: '/sales' },
+    { label: 'Expenses', icon: Receipt, path: '/expenses' },
     ...(user?.isAdmin ? [{ label: 'Users', icon: People, path: '/users' }] : []),
     { label: 'Reports', icon: Analytics, path: '/reports' },
     { label: 'Profile', icon: Person, path: '/profile' },
@@ -78,8 +134,54 @@ const DashboardLayout = ({ children }) => {
     setLogoutDialogOpen(false);
   };
 
+  // Get activity icon based on type
+  const getActivityIcon = (activity) => {
+    const type = activity.type?.toLowerCase() || activity.action?.toLowerCase() || '';
+    if (type.includes('sale') || type.includes('sell')) return <ShoppingCart color="success" />;
+    if (type.includes('product') || type.includes('inventory')) return <Inventory2 color="primary" />;
+    if (type.includes('stock')) return <Warehouse color="info" />;
+    if (type.includes('category')) return <Category color="secondary" />;
+    if (type.includes('expense')) return <Receipt color="error" />;
+    if (type.includes('create') || type.includes('add')) return <Add color="success" />;
+    if (type.includes('update') || type.includes('edit')) return <Edit color="warning" />;
+    if (type.includes('delete') || type.includes('remove')) return <Delete color="error" />;
+    if (type.includes('low') || type.includes('alert')) return <Warning color="warning" />;
+    if (type.includes('payment') || type.includes('money')) return <AttachMoney color="success" />;
+    return <History color="action" />;
+  };
+
+  // Format time ago
+  const formatTimeAgo = (dateString) => {
+    if (!dateString) return 'Unknown time';
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins} min${diffMins > 1 ? 's' : ''} ago`;
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+    if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+    return date.toLocaleDateString();
+  };
+
+  // Get activity description
+  const getActivityDescription = (activity) => {
+    const description = activity.description || activity.message || '';
+    const entity = activity.entity_type || activity.entityType || '';
+    const entityName = activity.entity_name || activity.entityName || '';
+    
+    if (description) return description;
+    if (entity && entityName) {
+      return `${entity}: ${entityName}`;
+    }
+    return activity.type || activity.action || 'Activity';
+  };
+
   const drawer = (
-    <Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <Toolbar>
         <Box
           sx={{
@@ -98,7 +200,47 @@ const DashboardLayout = ({ children }) => {
           </Typography>
         </Box>
       </Toolbar>
-      <List>
+      
+      {/* User Info Section */}
+      {user && (
+        <Box sx={{ 
+          p: 2, 
+          bgcolor: 'background.default',
+          background: (theme) => theme.palette.mode === 'dark'
+            ? 'linear-gradient(135deg, rgba(12, 199, 232, 0.15) 0%, rgba(12, 199, 232, 0.08) 100%)'
+            : 'linear-gradient(135deg, rgba(12, 199, 232, 0.05) 0%, rgba(12, 199, 232, 0.02) 100%)',
+          borderTop: (theme) => theme.palette.mode === 'dark'
+            ? '1px solid rgba(12, 199, 232, 0.2)'
+            : '1px solid rgba(12, 199, 232, 0.08)',
+          borderBottom: (theme) => theme.palette.mode === 'dark'
+            ? '1px solid rgba(12, 199, 232, 0.2)'
+            : '1px solid rgba(12, 199, 232, 0.08)',
+        }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Avatar sx={{ 
+              bgcolor: 'primary.main', 
+              width: 40, 
+              height: 40,
+              background: 'linear-gradient(135deg, #0CC7E8 0%, #0AA5C0 100%)',
+              boxShadow: '0px 2px 8px rgba(12, 199, 232, 0.3)',
+            }}>
+              {user.name?.charAt(0)?.toUpperCase() || user.email?.charAt(0)?.toUpperCase() || 'U'}
+            </Avatar>
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography variant="subtitle2" fontWeight="bold" noWrap>
+                {user.name || user.email}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" noWrap>
+                {user.role || 'User'}
+              </Typography>
+            </Box>
+          </Box>
+        </Box>
+      )}
+
+      <Divider />
+
+      <List sx={{ flexGrow: 1, overflow: 'auto' }}>
         {menuItems.map((item) => {
           const Icon = item.icon;
           const isActive = location.pathname === item.path;
@@ -108,17 +250,30 @@ const DashboardLayout = ({ children }) => {
                 selected={isActive}
                 onClick={() => handleNavigation(item.path)}
                 sx={{
+                  borderRadius: 2,
+                  mx: 1,
+                  my: 0.5,
+                  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+                  color: 'text.primary',
+                  '&:hover': {
+                    backgroundColor: (theme) => theme.palette.mode === 'dark'
+                      ? 'rgba(12, 199, 232, 0.15)'
+                      : 'rgba(12, 199, 232, 0.08)',
+                    transform: 'translateX(4px)',
+                  },
                   '&.Mui-selected': {
-                    backgroundColor: 'primary.main',
+                    background: 'linear-gradient(135deg, #0CC7E8 0%, #0AA5C0 100%)',
                     color: 'white',
+                    boxShadow: '0px 2px 8px rgba(12, 199, 232, 0.3)',
                     '&:hover': {
-                      backgroundColor: 'primary.dark',
+                      background: 'linear-gradient(135deg, #0AB8D4 0%, #0CC7E8 100%)',
+                      transform: 'translateX(4px)',
                     },
                     '& .MuiListItemIcon-root': {
                       color: 'white',
                     },
-                },
-              }}
+                  },
+                }}
               >
                 <ListItemIcon>
                   <Icon color={isActive ? 'inherit' : 'action'} />
@@ -129,6 +284,65 @@ const DashboardLayout = ({ children }) => {
           );
         })}
       </List>
+
+      <Divider />
+
+      {/* Recent Activities Section */}
+      <Box>
+        <ListItemButton 
+          onClick={() => setActivitiesOpen(!activitiesOpen)}
+          sx={{
+            borderRadius: 2,
+            mx: 1,
+            my: 0.5,
+            transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+            '&:hover': {
+              backgroundColor: 'rgba(12, 199, 232, 0.08)',
+            },
+          }}
+        >
+          <ListItemIcon>
+            <History />
+          </ListItemIcon>
+          <ListItemText primary="Recent Activity" />
+          {activitiesOpen ? <ExpandLess /> : <ExpandMore />}
+        </ListItemButton>
+        <Collapse in={activitiesOpen} timeout="auto" unmountOnExit>
+          <Box sx={{ maxHeight: 300, overflow: 'auto', p: 1 }}>
+            {loadingActivities ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
+                <CircularProgress size={24} />
+              </Box>
+            ) : activities.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" sx={{ p: 2, textAlign: 'center' }}>
+                No recent activity
+              </Typography>
+            ) : (
+              <List dense>
+                {activities.map((activity, index) => (
+                  <ListItem key={activity.id || index} sx={{ px: 1, py: 0.5 }}>
+                    <ListItemIcon sx={{ minWidth: 36 }}>
+                      {getActivityIcon(activity)}
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={
+                        <Typography variant="body2" noWrap>
+                          {getActivityDescription(activity)}
+                        </Typography>
+                      }
+                      secondary={
+                        <Typography variant="caption" color="text.secondary">
+                          {formatTimeAgo(activity.created_at || activity.createdAt)}
+                        </Typography>
+                      }
+                    />
+                  </ListItem>
+                ))}
+              </List>
+            )}
+          </Box>
+        </Collapse>
+      </Box>
     </Box>
   );
 
@@ -176,6 +390,15 @@ const DashboardLayout = ({ children }) => {
               '& .MuiDrawer-paper': {
                 boxSizing: 'border-box',
                 width: drawerWidth,
+                background: (theme) => theme.palette.mode === 'dark' 
+                  ? 'linear-gradient(180deg, #1A1A1A 0%, #0F0F0F 100%)'
+                  : 'linear-gradient(180deg, #FFFFFF 0%, #FAFBFC 100%)',
+                borderRight: (theme) => theme.palette.mode === 'dark'
+                  ? '1px solid rgba(12, 199, 232, 0.2)'
+                  : '1px solid rgba(12, 199, 232, 0.08)',
+                boxShadow: (theme) => theme.palette.mode === 'dark'
+                  ? '2px 0px 8px rgba(0, 0, 0, 0.5), 0px 0px 16px rgba(12, 199, 232, 0.1)'
+                  : '2px 0px 8px rgba(0, 0, 0, 0.04)',
               },
             }}
             open
@@ -197,6 +420,12 @@ const DashboardLayout = ({ children }) => {
             '& .MuiDrawer-paper': {
               boxSizing: 'border-box',
               width: drawerWidth,
+              background: (theme) => theme.palette.mode === 'dark' 
+                ? 'linear-gradient(180deg, #1A1A1A 0%, #0F0F0F 100%)'
+                : 'linear-gradient(180deg, #FFFFFF 0%, #FAFBFC 100%)',
+              borderRight: (theme) => theme.palette.mode === 'dark'
+                ? '1px solid rgba(12, 199, 232, 0.2)'
+                : '1px solid rgba(12, 199, 232, 0.08)',
             },
           }}
         >

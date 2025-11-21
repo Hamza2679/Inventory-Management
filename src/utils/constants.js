@@ -1,6 +1,6 @@
 export const AppConstants = {
   // API Configuration
-  BASE_URL: 'https://inventory-management-backend-h29u.onrender.com/api',
+  BASE_URL: 'http://localhost:4000/api',
   TOKEN_KEY: 'auth_token',
 
   // App Configuration

@@ -1,11 +1,13 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const getInitialTheme = () => {
+  // Always start with light theme for better visibility
   const savedTheme = localStorage.getItem('theme');
-  if (savedTheme) {
+  if (savedTheme === 'dark') {
+    // Only use dark if explicitly saved, otherwise default to light
     return savedTheme;
   }
-  return 'light';
+  return 'light'; // Default to light theme
 };
 
 const themeSlice = createSlice({

@@ -23,10 +23,21 @@ export const checkAuthStatus = createAsyncThunk(
       if (!apiService.isAuthenticated()) {
         return null;
       }
-      const userData = await apiService.getProfile();
+      // Add a timeout wrapper to fail faster if API is unreachable
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Auth check timeout')), 3000)
+      );
+      const profilePromise = apiService.getProfile();
+      
+      const userData = await Promise.race([profilePromise, timeoutPromise]);
       const user = User.fromJson(userData.user || userData);
       return user;
     } catch (error) {
+      // Clear invalid token if auth check fails
+      if (apiService.isAuthenticated()) {
+        apiService.logout();
+      }
+      // Always resolve (don't reject) so app doesn't hang
       return rejectWithValue(null);
     }
   }
@@ -42,7 +53,7 @@ const authSlice = createSlice({
     user: null,
     token: null,
     isAuthenticated: false,
-    isLoading: true,
+    isLoading: false, // Start with false to skip loading screen
     error: null,
   },
   reducers: {

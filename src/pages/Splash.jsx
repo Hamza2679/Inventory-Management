@@ -12,6 +12,7 @@ const Splash = () => {
         justifyContent: 'center',
         minHeight: '100vh',
         gap: 3,
+        backgroundColor: '#ffffff',
       }}
     >
       <Box

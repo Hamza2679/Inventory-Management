@@ -1,6 +1,8 @@
-# Flutter Inventory Management System
+# React Inventory Management System
 
-A comprehensive inventory management application built with Flutter and BLoC pattern, designed to work on both web and mobile platforms.
+A comprehensive inventory management application built with React, Redux Toolkit, and Material-UI.
+
+> **Note**: This project was migrated from Flutter to React. All Flutter/Dart files have been removed.
 
 ## Features
 
@@ -14,18 +16,16 @@ A comprehensive inventory management application built with Flutter and BLoC pat
 - Real-time summary cards showing:
   - Total products count
   - Total stock value
-  - Total sales
-  - Low stock alerts
+  - Categories count
+  - Average price
 - Recent activity feed
 - Responsive design for all screen sizes
 
 ### 📦 Product Management
 - Complete CRUD operations for products
 - Product details: name, category, description, price, quantity, unit, SKU/barcode
-- Image upload support
 - Stock management with low-stock alerts
 - Search and filter functionality
-- Pagination support
 
 ### 🛒 Sales Management
 - Record new sales with product selection
@@ -42,72 +42,80 @@ A comprehensive inventory management application built with Flutter and BLoC pat
 - Sales reports with charts
 - Low stock reports
 - Top-performing products
-- Export functionality
+- Visual analytics with Recharts
 
 ### 🔧 Additional Features
-- Barcode scanning (mobile only)
-- Image picking and upload
-- Pull-to-refresh functionality
-- Responsive UI for web and mobile
-- Form validation
+- Responsive UI for web
+- Form validation with React Hook Form + Yup
 - Error handling
+- Dark/Light theme switching
 
 ## Tech Stack
 
-- **Frontend**: Flutter 3.0+
-- **State Management**: flutter_bloc
-- **HTTP Client**: Dio
-- **Secure Storage**: flutter_secure_storage
-- **UI Components**: Material 3 Design
-- **Charts**: fl_chart
-- **Image Handling**: image_picker, cached_network_image
-- **Barcode Scanning**: flutter_barcode_scanner
+- **Frontend**: React 18.2+
+- **State Management**: Redux Toolkit + RTK Query
+- **HTTP Client**: Axios
+- **Storage**: localStorage
+- **UI Components**: Material-UI (MUI) v5
+- **Charts**: Recharts
+- **Routing**: React Router v6
+- **Form Handling**: React Hook Form + Yup
+- **Build Tool**: Vite
 
 ## Project Structure
 
 ```
-lib/
-├── blocs/                 # BLoC state management
-│   ├── auth/             # Authentication BLoC
-│   ├── product/          # Product management BLoC
-│   ├── sales/            # Sales management BLoC
-│   └── dashboard/        # Dashboard BLoC
-├── models/               # Data models
-│   ├── user.dart
-│   ├── product.dart
-│   ├── sale.dart
-│   ├── supplier.dart
-│   └── dashboard_data.dart
-├── repositories/         # Repository layer
-│   ├── auth_repository.dart
-│   ├── product_repository.dart
-│   ├── sales_repository.dart
-│   └── dashboard_repository.dart
-├── services/            # API services
-│   └── api_service.dart
-├── screens/             # UI screens
-│   ├── login_screen.dart
-│   ├── dashboard_screen.dart
-│   ├── products_screen.dart
-│   ├── sales_screen.dart
-│   ├── reports_screen.dart
-│   ├── profile_screen.dart
-│   └── users_screen.dart
-├── widgets/             # Reusable widgets
-│   ├── custom_text_field.dart
-│   ├── dashboard_card.dart
-│   └── responsive_layout.dart
-└── main.dart           # Application entry point
+src/
+├── components/          # Reusable components
+│   ├── AuthWrapper.jsx
+│   ├── CustomTextField.jsx
+│   ├── DashboardCard.jsx
+│   ├── DashboardLayout.jsx
+│   └── ResponsiveLayout.jsx
+├── models/             # Data models
+│   ├── User.js
+│   ├── Product.js
+│   ├── Sale.js
+│   ├── Supplier.js
+│   └── DashboardData.js
+├── pages/              # Page components
+│   ├── Dashboard.jsx
+│   ├── Login.jsx
+│   ├── Products.jsx
+│   ├── Sales.jsx
+│   ├── Reports.jsx
+│   ├── Users.jsx
+│   ├── Profile.jsx
+│   └── Splash.jsx
+├── services/           # API services
+│   └── api.js
+├── store/              # Redux store
+│   ├── api/            # RTK Query API slices
+│   │   ├── apiSlice.js
+│   │   ├── productsApi.js
+│   │   ├── salesApi.js
+│   │   ├── dashboardApi.js
+│   │   ├── usersApi.js
+│   │   └── reportsApi.js
+│   ├── slices/         # Redux slices
+│   │   ├── authSlice.js
+│   │   └── themeSlice.js
+│   └── store.js
+├── theme/              # MUI theme configuration
+│   └── theme.js
+├── utils/              # Utilities
+│   ├── constants.js
+│   └── validators.js
+├── App.jsx             # Main app component
+└── main.jsx            # Application entry point
 ```
 
 ## Getting Started
 
 ### Prerequisites
 
-- Flutter SDK 3.0 or higher
-- Dart SDK 3.0 or higher
-- Android Studio / VS Code
-- Node.js backend running at `https://inventory-management-backend-h29u.onrender.com`
+- Node.js 16+ and npm/yarn
+- Backend API running at `https://inventory-management-backend-h29u.onrender.com/api`
 
 ### Installation
 
@@ -119,64 +127,46 @@ cd inventory-management
 
 2. Install dependencies:
 ```bash
-flutter pub get
+npm install
 ```
 
-3. Run the application:
+3. Start the development server:
 ```bash
-# For web
-flutter run -d chrome
-
-# For mobile
-flutter run
+npm run dev
 ```
 
-### Backend API
+4. Open your browser and navigate to `http://localhost:3000`
 
-The application connects to a Node.js backend with the following endpoints:
+### Build for Production
 
-#### Authentication
-- `POST /auth/login` - User login
-- `POST /auth/logout` - User logout
-- `GET /auth/profile` - Get user profile
+```bash
+npm run build
+```
 
-#### Products
-- `GET /products` - Get products with pagination
-- `GET /products/:id` - Get single product
-- `POST /products` - Create product
-- `PUT /products/:id` - Update product
-- `DELETE /products/:id` - Delete product
-- `PATCH /products/:id/stock` - Update stock
+The built files will be in the `dist` directory.
 
-#### Sales
-- `GET /sales` - Get sales with pagination
-- `POST /sales` - Create sale
+### Preview Production Build
 
-#### Dashboard
-- `GET /dashboard` - Get dashboard statistics
-
-#### Users (Admin only)
-- `GET /users` - Get users
-- `POST /users` - Create user
-- `PUT /users/:id` - Update user
-- `DELETE /users/:id` - Delete user
+```bash
+npm run preview
+```
 
 ## Usage
 
 ### Login
 Use the following demo credentials:
 - **Email**: admin@example.com
-- **Password**: password123
+- **Password**: Admin@123
 
 ### Navigation
 - **Mobile**: Bottom navigation bar
-- **Web/Tablet**: Navigation rail on the left
+- **Desktop/Tablet**: Navigation drawer on the left
 - **Admin users** see additional "Users" tab
 
 ### Key Features
 
 1. **Product Management**
-   - Add new products with images
+   - Add new products
    - Update stock levels
    - Search and filter products
    - Delete products with confirmation
@@ -188,7 +178,7 @@ Use the following demo credentials:
    - Sales history tracking
 
 3. **Reports**
-   - View sales analytics
+   - View sales analytics with charts
    - Monitor low stock items
    - Track top-performing products
 
@@ -197,10 +187,45 @@ Use the following demo credentials:
    - Assign roles
    - Manage user permissions
 
+## Backend API
+
+The application connects to a REST API with the following endpoints:
+
+### Authentication
+- `POST /auth/login` - User login
+- `GET /auth/me` - Get user profile
+
+### Products
+- `GET /products` - Get products
+- `GET /products/:id` - Get single product
+- `POST /products` - Create product
+- `PUT /products/:id` - Update product
+- `DELETE /products/:id` - Delete product
+- `PUT /products/:id/stock` - Update stock
+
+### Sales
+- `GET /sales` - Get sales with pagination
+- `POST /sales` - Create sale
+
+### Dashboard
+- `GET /dashboard` - Get dashboard statistics
+
+### Users (Admin only)
+- `GET /users` - Get users
+- `POST /users` - Create user
+- `PUT /users/:id` - Update user
+- `DELETE /users/:id` - Delete user
+
+### Reports
+- `GET /reports/low-stock` - Get low stock report
+- `GET /reports/stock` - Get stock report
+- `GET /reports/sales` - Get sales report
+- `GET /reports/profit-loss` - Get profit/loss report
+
 ## Security Features
 
 - JWT token authentication
-- Secure token storage using flutter_secure_storage
+- Token storage in localStorage
 - Role-based access control
 - Input validation and sanitization
 - HTTPS communication with backend
@@ -208,17 +233,24 @@ Use the following demo credentials:
 ## Responsive Design
 
 The application is fully responsive and works on:
-- **Mobile**: Android and iOS devices
-- **Tablet**: iPad and Android tablets
-- **Web**: Desktop browsers (Chrome, Firefox, Safari, Edge)
+- **Mobile**: Small screens with bottom navigation
+- **Tablet**: Medium screens with drawer navigation
+- **Desktop**: Large screens with permanent drawer
 
-## Contributing
+## Development
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
+### Code Style
+- ESLint for linting
+- Prettier for code formatting
+
+### State Management
+- Redux Toolkit for global state
+- RTK Query for API calls and caching
+- Local component state for UI-only state
+
+## Migration Notes
+
+This project was migrated from Flutter to React. See `MIGRATION_SUMMARY.md` for details about the migration process.
 
 ## License
 

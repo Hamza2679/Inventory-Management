@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -25,6 +26,7 @@ import { useGetSalesQuery } from '../store/api/salesApi';
 import { format } from 'date-fns';
 
 const Sales = () => {
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const { data: salesData, isLoading } = useGetSalesQuery();
 
@@ -43,7 +45,11 @@ const Sales = () => {
         <Typography variant="h4" fontWeight="bold">
           Sales
         </Typography>
-        <Button variant="contained" startIcon={<AddShoppingCart />}>
+        <Button 
+          variant="contained" 
+          startIcon={<AddShoppingCart />}
+          onClick={() => navigate('/sales/add')}
+        >
           New Sale
         </Button>
       </Box>
@@ -125,10 +131,10 @@ const Sales = () => {
                 />
                 <Box sx={{ textAlign: 'right', mr: 2 }}>
                   <Typography variant="h6" color="success.main" fontWeight="bold">
-                    ${sale.totalPrice?.toFixed(2) || '0.00'}
+                    Br {sale.totalPrice?.toFixed(2) || '0.00'}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    ${sale.unitPrice?.toFixed(2)} each
+                    Br {sale.unitPrice?.toFixed(2)} each
                   </Typography>
                 </Box>
               </ListItem>
