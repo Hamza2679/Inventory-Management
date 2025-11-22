@@ -1,19 +1,19 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { ArrowBack, Email, Inventory2, Send } from '@mui/icons-material';
 import {
-  Box,
-  Card,
-  TextField,
-  Button,
-  Typography,
-  InputAdornment,
   Alert,
+  Box,
+  Button,
+  Card,
+  CircularProgress,
   Container,
   Fade,
+  InputAdornment,
+  TextField,
+  Typography,
   Zoom,
-  CircularProgress,
 } from '@mui/material';
-import { Email, Inventory2, ArrowBack, Send } from '@mui/icons-material';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import apiService from '../services/api';
 
 const ForgotPassword = () => {
@@ -24,6 +24,7 @@ const ForgotPassword = () => {
   const [success, setSuccess] = useState(false);
   const [resetToken, setResetToken] = useState('');
   const [resetUrl, setResetUrl] = useState('');
+  const [backendMessage, setBackendMessage] = useState('');
   const [mounted, setMounted] = useState(false);
 
   React.useEffect(() => {
@@ -36,6 +37,7 @@ const ForgotPassword = () => {
     setSuccess(false);
     setResetToken('');
     setResetUrl('');
+    setBackendMessage('');
 
     // Validation
     if (!email || !email.trim()) {
@@ -52,6 +54,10 @@ const ForgotPassword = () => {
       const response = await apiService.forgotPassword(email.trim().toLowerCase());
       setSuccess(true);
       
+      // Extract backend message from response
+      const message = response.message || response.msg || response.data?.message || '';
+      setBackendMessage(message);
+      
       // In dev mode, the API returns the token
       if (response.resetToken) {
         setResetToken(response.resetToken);
@@ -59,6 +65,7 @@ const ForgotPassword = () => {
       }
     } catch (err) {
       setError(err.message || 'Failed to send password reset email. Please try again.');
+      setBackendMessage('');
     } finally {
       setLoading(false);
     }
@@ -188,9 +195,32 @@ const ForgotPassword = () => {
                       <Typography variant="body1" fontWeight="bold" gutterBottom>
                         Password reset link sent!
                       </Typography>
-                      <Typography variant="body2" sx={{ mb: 2 }}>
-                        If an account with that email exists, a password reset link has been sent.
+                      
+                      {/* Display backend message if available */}
+                      {backendMessage && (
+                        <Typography variant="body2" sx={{ mb: 1, fontWeight: 'medium' }}>
+                          {backendMessage}
+                        </Typography>
+                      )}
+                      
+                      <Typography variant="body2" sx={{ mb: 1 }}>
+                        A password reset link has been sent to <strong>{email}</strong> if an account with that email exists.
                       </Typography>
+                      
+                      <Box sx={{ mt: 2, p: 2, bgcolor: 'info.light', borderRadius: 1 }}>
+                        <Typography variant="body2" fontWeight="bold" gutterBottom>
+                          📧 Didn't receive the email?
+                        </Typography>
+                        <Typography variant="body2" component="div" sx={{ fontSize: '0.875rem' }}>
+                          <Box component="ul" sx={{ m: 0, pl: 2 }}>
+                            <li>Check your <strong>spam or junk folder</strong></li>
+                            <li>Wait a few minutes - emails can take up to 5 minutes to arrive</li>
+                            <li>Verify you entered the correct email address: <strong>{email}</strong></li>
+                            <li>Make sure your email service isn't blocking messages from this domain</li>
+                          </Box>
+                        </Typography>
+                      </Box>
+                      
                       {resetToken && import.meta.env.DEV && (
                         <Box
                           sx={{
