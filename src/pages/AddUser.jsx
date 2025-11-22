@@ -15,6 +15,8 @@ import { ArrowBack, Save } from '@mui/icons-material';
 import DashboardLayout from '../components/DashboardLayout';
 import { useCreateUserMutation } from '../store/api/usersApi';
 import { UserRole } from '../models/User';
+import PasswordInput from '../components/PasswordInput';
+import { validatePassword } from '../utils/passwordValidator';
 
 const AddUser = () => {
   const navigate = useNavigate();
@@ -51,8 +53,10 @@ const AddUser = () => {
       setErrorMessage('Valid email is required');
       return;
     }
-    if (!formData.password || formData.password.length < 6) {
-      setErrorMessage('Password is required (min 6 characters)');
+    // Validate password with new requirements
+    const passwordValidation = validatePassword(formData.password);
+    if (!passwordValidation.valid) {
+      setErrorMessage(passwordValidation.errors[0]);
       return;
     }
     if (formData.role === UserRole.EMPLOYEE && !formData.employee_id) {
@@ -123,17 +127,15 @@ const AddUser = () => {
             </Grid>
 
             <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
+              <PasswordInput
                 label="Password *"
                 name="password"
-                type="password"
                 value={formData.password}
                 onChange={handleChange}
                 required
-                inputProps={{ minLength: 6 }}
-                error={!!errorMessage && (!formData.password || formData.password.length < 6)}
-                helperText="Minimum 6 characters"
+                error={!!errorMessage}
+                showStrength={true}
+                showRequirements={true}
               />
             </Grid>
 

@@ -89,7 +89,9 @@ const Pricing = () => {
         setBrands(brandsData);
         setAvailableBrands(brandsData); // Initially show all brands
       } catch (err) {
-        console.error('Error loading categories and brands:', err);
+        if (import.meta.env.DEV) {
+          console.error('Error loading categories and brands:', err);
+        }
       }
     };
     loadData();
@@ -331,7 +333,9 @@ const Pricing = () => {
     } catch (err) {
       const errorMsg = err?.data?.message || err?.message || 'Failed to save prices';
       setErrorMessage(errorMsg);
-      console.error('Save error:', err);
+      if (import.meta.env.DEV) {
+        console.error('Save error:', err);
+      }
     } finally {
       setSaving(false);
     }

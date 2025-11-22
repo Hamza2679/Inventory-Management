@@ -32,7 +32,9 @@ const ThemedApp = () => {
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
-  console.error('Root element not found!');
+  if (import.meta.env.DEV) {
+    console.error('Root element not found!');
+  }
 } else {
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>

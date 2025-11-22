@@ -1,39 +1,39 @@
 import {
-  Add,
-  ArrowBack,
-  Category,
-  Delete,
-  Edit,
-  Inventory2,
-  Label,
-  NavigateNext,
-  Search
+    Add,
+    ArrowBack,
+    Category,
+    Delete,
+    Edit,
+    Inventory2,
+    Label,
+    NavigateNext,
+    Search
 } from '@mui/icons-material';
 import {
-  Alert,
-  Avatar,
-  Box,
-  Breadcrumbs,
-  Button,
-  Card,
-  CardActionArea,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Grid,
-  IconButton,
-  InputAdornment,
-  InputLabel,
-  Link,
-  MenuItem,
-  TextField,
-  Typography,
-  useMediaQuery,
-  useTheme,
+    Alert,
+    Avatar,
+    Box,
+    Breadcrumbs,
+    Button,
+    Card,
+    CardActionArea,
+    CardContent,
+    Chip,
+    CircularProgress,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    Grid,
+    IconButton,
+    InputAdornment,
+    InputLabel,
+    Link,
+    MenuItem,
+    TextField,
+    Typography,
+    useMediaQuery,
+    useTheme,
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -41,6 +41,7 @@ import DashboardLayout from '../components/DashboardLayout';
 import ImageModal from '../components/ImageModal';
 import apiService from '../services/api';
 import { AppConstants } from '../utils/constants';
+import { sanitizeFilename, validateImageFile } from '../utils/fileValidation';
 
 const Categories = () => {
   const theme = useTheme();
@@ -141,7 +142,9 @@ const Categories = () => {
           const brandList = await apiService.getBrands(productFormData.category_id);
           setBrands(brandList);
         } catch (err) {
-          console.error('Error loading brands:', err);
+          if (import.meta.env.DEV) {
+            console.error('Error loading brands:', err);
+          }
         }
       } else if (productDialogOpen) {
         setBrands([]);
@@ -165,7 +168,9 @@ const Categories = () => {
     } catch (err) {
       const errorMessage = err?.response?.data?.message || err?.message || 'Failed to load categories and brands';
       setError(errorMessage);
-      console.error('Error loading data:', err);
+      if (import.meta.env.DEV) {
+        console.error('Error loading data:', err);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -177,7 +182,9 @@ const Categories = () => {
       const productsData = await apiService.getProducts(categoryId, null);
       setProducts(productsData);
     } catch (err) {
-      console.error('Error loading products:', err);
+      if (import.meta.env.DEV) {
+        console.error('Error loading products:', err);
+      }
       setProducts([]);
     } finally {
       setLoadingProducts(false);
@@ -193,7 +200,9 @@ const Categories = () => {
         setProducts(productsData);
       }
     } catch (err) {
-      console.error('Error loading products:', err);
+      if (import.meta.env.DEV) {
+        console.error('Error loading products:', err);
+      }
       setProducts([]);
     } finally {
       setLoadingProducts(false);
@@ -388,15 +397,22 @@ const Categories = () => {
   const handleCategoryImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (!file.type.match('image/(png|jpeg|jpg|webp)')) {
-        setCategoryError('Image must be PNG, JPEG, or WebP format');
+      // Use file validation utility
+      const validation = validateImageFile(file);
+      
+      if (!validation.valid) {
+        setCategoryError(validation.errors[0]);
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setCategoryError('Image size must be less than 5MB');
-        return;
+      
+      // Sanitize filename if needed
+      if (file.name !== sanitizeFilename(file.name)) {
+        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
+        setCategoryImageFile(sanitizedFile);
+      } else {
+        setCategoryImageFile(file);
       }
-      setCategoryImageFile(file);
+      
       const reader = new FileReader();
       reader.onloadend = () => {
         setCategoryImagePreview(reader.result);
@@ -436,7 +452,9 @@ const Categories = () => {
       const errorMessage = err?.response?.data?.message || err?.message || 'Failed to save category';
       const errorDetails = err?.response?.data?.errors ? JSON.stringify(err.response.data.errors) : '';
       setCategoryError(errorMessage + (errorDetails ? `: ${errorDetails}` : ''));
-      console.error('Category save error:', err);
+      if (import.meta.env.DEV) {
+        console.error('Category save error:', err);
+      }
     }
   };
 
@@ -516,15 +534,22 @@ const Categories = () => {
   const handleBrandImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (!file.type.match('image/(png|jpeg|jpg|webp)')) {
-        setBrandError('Image must be PNG, JPEG, or WebP format');
+      // Use file validation utility
+      const validation = validateImageFile(file);
+      
+      if (!validation.valid) {
+        setBrandError(validation.errors[0]);
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setBrandError('Image size must be less than 5MB');
-        return;
+      
+      // Sanitize filename if needed
+      if (file.name !== sanitizeFilename(file.name)) {
+        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
+        setBrandImageFile(sanitizedFile);
+      } else {
+        setBrandImageFile(file);
       }
-      setBrandImageFile(file);
+      
       const reader = new FileReader();
       reader.onloadend = () => {
         setBrandImagePreview(reader.result);
@@ -568,7 +593,9 @@ const Categories = () => {
       const errorMessage = err?.response?.data?.message || err?.message || 'Failed to save brand';
       const errorDetails = err?.response?.data?.errors ? JSON.stringify(err.response.data.errors) : '';
       setBrandError(errorMessage + (errorDetails ? `: ${errorDetails}` : ''));
-      console.error('Brand save error:', err);
+      if (import.meta.env.DEV) {
+        console.error('Brand save error:', err);
+      }
     }
   };
 
@@ -638,15 +665,22 @@ const Categories = () => {
   const handleProductImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (!file.type.match('image/(png|jpeg|jpg|webp)')) {
-        setProductError('Image must be PNG, JPEG, or WebP format');
+      // Use file validation utility
+      const validation = validateImageFile(file);
+      
+      if (!validation.valid) {
+        setProductError(validation.errors[0]);
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setProductError('Image size must be less than 5MB');
-        return;
+      
+      // Sanitize filename if needed
+      if (file.name !== sanitizeFilename(file.name)) {
+        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
+        setProductImageFile(sanitizedFile);
+      } else {
+        setProductImageFile(file);
       }
-      setProductImageFile(file);
+      
       const reader = new FileReader();
       reader.onloadend = () => {
         setProductImagePreview(reader.result);
@@ -709,7 +743,9 @@ const Categories = () => {
       const errorMessage = err?.response?.data?.message || err?.message || 'Failed to save product';
       const errorDetails = err?.response?.data?.errors ? JSON.stringify(err.response.data.errors) : '';
       setProductError(errorMessage + (errorDetails ? `: ${errorDetails}` : ''));
-      console.error('Product save error:', err);
+      if (import.meta.env.DEV) {
+        console.error('Product save error:', err);
+      }
     }
   };
 

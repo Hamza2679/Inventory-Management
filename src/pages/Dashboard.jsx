@@ -59,7 +59,9 @@ const Dashboard = () => {
       const data = await apiService.getStockValueGraphData(12);
       setStockGraphData(data);
     } catch (err) {
-      console.error('Error loading stock graph:', err);
+      if (import.meta.env.DEV) {
+        console.error('Error loading stock graph:', err);
+      }
       setStockGraphData(null);
     }
   }, []);
@@ -73,7 +75,9 @@ const Dashboard = () => {
       
       // Log for debugging
       if (data && data.length > 0) {
-        console.log('Sample activity log:', data[0]);
+        if (import.meta.env.DEV) {
+          console.log('Sample activity log:', data[0]);
+        }
       }
       
       // Backend uses 'timestamp' field, sort by it descending (most recent first)
@@ -97,7 +101,9 @@ const Dashboard = () => {
       setActivities(sorted);
       return sorted;
     } catch (err) {
-      console.error('Error loading activity logs:', err);
+      if (import.meta.env.DEV) {
+        console.error('Error loading activity logs:', err);
+      }
       setActivities([]);
       return [];
     } finally {
@@ -111,7 +117,9 @@ const Dashboard = () => {
       const data = await apiService.getSalesGraphData(graphPeriod, months);
       setSalesGraphData(data);
     } catch (err) {
-      console.error('Error loading sales graph:', err);
+      if (import.meta.env.DEV) {
+        console.error('Error loading sales graph:', err);
+      }
       setSalesGraphData(null);
     }
   }, [graphPeriod]);
@@ -137,7 +145,9 @@ const Dashboard = () => {
         if (summary.status === 'fulfilled' && summary.value) {
           setDashboardData(summary.value);
         } else {
-          console.error('Failed to load dashboard summary:', summary.reason);
+          if (import.meta.env.DEV) {
+            console.error('Failed to load dashboard summary:', summary.reason);
+          }
           setDashboardData(null);
         }
 
@@ -145,7 +155,9 @@ const Dashboard = () => {
         if (salesGraph.status === 'fulfilled' && salesGraph.value) {
           setSalesGraphData(salesGraph.value);
         } else {
-          console.error('Failed to load sales graph:', salesGraph.reason);
+          if (import.meta.env.DEV) {
+            console.error('Failed to load sales graph:', salesGraph.reason);
+          }
           setSalesGraphData(null);
         }
 
@@ -153,11 +165,15 @@ const Dashboard = () => {
         if (stockGraph.status === 'fulfilled' && stockGraph.value) {
           setStockGraphData(stockGraph.value);
         } else {
-          console.error('Failed to load stock graph:', stockGraph.reason);
+          if (import.meta.env.DEV) {
+            console.error('Failed to load stock graph:', stockGraph.reason);
+          }
           setStockGraphData(null);
         }
       } catch (err) {
-        console.error('Error loading dashboard data:', err);
+        if (import.meta.env.DEV) {
+          console.error('Error loading dashboard data:', err);
+        }
         if (isMounted) {
           setDashboardData(null);
         }
@@ -216,7 +232,9 @@ const Dashboard = () => {
     
     // Check if date is valid
     if (isNaN(date.getTime())) {
-      console.warn('Invalid date string:', dateString);
+      if (import.meta.env.DEV) {
+        console.warn('Invalid date string:', dateString);
+      }
       return 'Unknown time';
     }
     

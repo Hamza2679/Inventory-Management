@@ -145,7 +145,9 @@ const Reports = () => {
       setTimeout(() => setRestockSuccess(''), 3000);
     } catch (err) {
       setRestockError(err?.message || 'Failed to add stock');
-      console.error('Restock error:', err);
+      if (import.meta.env.DEV) {
+        console.error('Restock error:', err);
+      }
     } finally {
       setRestocking(false);
     }
@@ -163,7 +165,9 @@ const Reports = () => {
         setBrands(brandsData);
         setAvailableBrands(brandsData);
       } catch (err) {
-        console.error('Error loading categories and brands:', err);
+        if (import.meta.env.DEV) {
+          console.error('Error loading categories and brands:', err);
+        }
       }
     };
     loadData();
@@ -438,9 +442,11 @@ const Reports = () => {
       let filename;
       const filters = buildFilterObject(reportType);
 
-      // Debug logging
-      console.log(`[${reportType}] Export filters:`, filters);
-      console.log(`[${reportType}] Saved filters:`, reportFilters[reportType]);
+      // Debug logging (development only)
+      if (import.meta.env.DEV) {
+        console.log(`[${reportType}] Export filters:`, filters);
+        console.log(`[${reportType}] Saved filters:`, reportFilters[reportType]);
+      }
 
       switch (reportType) {
         case 'sales':
@@ -475,7 +481,9 @@ const Reports = () => {
       } else {
         setExportError(err?.message || `Failed to export ${reportType} report`);
       }
-      console.error('Export error:', err);
+      if (import.meta.env.DEV) {
+        console.error('Export error:', err);
+      }
     } finally {
       setExporting(null);
     }

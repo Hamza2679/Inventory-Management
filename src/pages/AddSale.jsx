@@ -108,7 +108,9 @@ const AddSale = () => {
         setBrands(brandsData);
         setAvailableBrands(brandsData); // Initially show all brands
       } catch (err) {
-        console.error('Error loading categories and brands:', err);
+        if (import.meta.env.DEV) {
+          console.error('Error loading categories and brands:', err);
+        }
       }
     };
     loadData();

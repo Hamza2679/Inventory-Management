@@ -61,7 +61,9 @@ const Users = () => {
         setDeleteDialogOpen(false);
         setSelectedUser(null);
       } catch (err) {
-        console.error('Error deleting user:', err);
+        if (import.meta.env.DEV) {
+          console.error('Error deleting user:', err);
+        }
       }
     }
   };

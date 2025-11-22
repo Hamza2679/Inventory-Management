@@ -1,9 +1,24 @@
 import axios from 'axios';
 import { AppConstants } from '../utils/constants';
+import logger from '../utils/logger';
+import {
+  clearTokens,
+  getAccessToken,
+  getIsRefreshing,
+  getRefreshToken,
+  processRefreshQueue,
+  queueFailedRequest,
+  refreshAccessToken,
+  setIsRefreshing,
+  setTokens,
+} from '../utils/tokenRefresh';
 
 class ApiService {
   constructor() {
     this.baseURL = AppConstants.BASE_URL;
+    this.accessTokenKey = AppConstants.ACCESS_TOKEN_KEY;
+    this.refreshTokenKey = AppConstants.REFRESH_TOKEN_KEY;
+    // Legacy support
     this.tokenKey = AppConstants.TOKEN_KEY;
 
     this.axios = axios.create({
@@ -17,7 +32,8 @@ class ApiService {
     // Request interceptor to add JWT token
     this.axios.interceptors.request.use(
       async (config) => {
-        const token = localStorage.getItem(this.tokenKey);
+        // Try accessToken first, fallback to legacy token for migration
+        const token = getAccessToken() || localStorage.getItem(this.tokenKey);
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
@@ -28,58 +44,147 @@ class ApiService {
       }
     );
 
-    // Response interceptor to handle errors
+    // Response interceptor to handle errors and token refresh
     this.axios.interceptors.response.use(
       (response) => response,
       async (error) => {
-        if (error.response?.status === 401) {
-          localStorage.removeItem(this.tokenKey);
-          window.location.href = '/login';
+        const originalRequest = error.config;
+
+        // Handle rate limiting (429)
+        if (error.response?.status === 429) {
+          const retryAfter = error.response.headers['retry-after'];
+          const message = error.response.data?.message || 'Too many requests. Please try again later.';
+          const rateLimitError = new Error(message);
+          rateLimitError.retryAfter = retryAfter;
+          rateLimitError.status = 429;
+          return Promise.reject(rateLimitError);
         }
+
+        // Handle 401 - token refresh
+        if (error.response?.status === 401 && !originalRequest._retry) {
+          if (getIsRefreshing()) {
+            // Queue this request to retry after refresh
+            return new Promise((resolve, reject) => {
+              queueFailedRequest(
+                (token) => {
+                  originalRequest.headers.Authorization = `Bearer ${token}`;
+                  resolve(this.axios(originalRequest));
+                },
+                (err) => reject(err)
+              );
+            });
+          }
+
+          originalRequest._retry = true;
+          setIsRefreshing(true);
+
+          try {
+            const newToken = await refreshAccessToken();
+            processRefreshQueue(null, newToken);
+            originalRequest.headers.Authorization = `Bearer ${newToken}`;
+            return this.axios(originalRequest);
+          } catch (refreshError) {
+            processRefreshQueue(refreshError, null);
+            clearTokens();
+            window.location.href = '/login';
+            return Promise.reject(refreshError);
+          } finally {
+            setIsRefreshing(false);
+          }
+        }
+
         return Promise.reject(error);
       }
     );
   }
 
   _handleError(error) {
+    const isProduction = import.meta.env.PROD;
+    
+    // Handle rate limit errors
+    if (error.status === 429 || error.response?.status === 429) {
+      const retryAfter = error.retryAfter || error.response?.headers['retry-after'];
+      const message = error.message || error.response?.data?.message || 'Too many requests. Please try again later.';
+      const rateLimitError = new Error(message);
+      rateLimitError.retryAfter = retryAfter;
+      rateLimitError.status = 429;
+      throw rateLimitError;
+    }
+    
     if (error.response) {
       const statusCode = error.response.status;
       const data = error.response.data;
       
-      // Try to get detailed error message
-      let message = data?.message || data?.error || 'An error occurred';
-      
-      // If there are validation errors, include them
-      if (data?.errors && Array.isArray(data.errors)) {
-        const validationErrors = data.errors.map(err => err.msg || err.message || err).join(', ');
-        message = `${message}. ${validationErrors}`;
-      } else if (data?.errors && typeof data.errors === 'object') {
-        const validationErrors = Object.entries(data.errors)
-          .map(([field, msg]) => `${field}: ${msg}`)
-          .join(', ');
-        message = `${message}. ${validationErrors}`;
+      // In production, sanitize error messages to prevent information leakage
+      let message;
+      if (isProduction) {
+        // Generic messages for production
+        switch (statusCode) {
+          case 400:
+            message = 'Invalid request. Please check your input.';
+            break;
+          case 401:
+            message = 'Authentication required. Please login again.';
+            break;
+          case 403:
+            message = 'Access denied. You do not have permission.';
+            break;
+          case 404:
+            message = 'Resource not found.';
+            break;
+          case 409:
+            message = 'Conflict. This resource already exists.';
+            break;
+          case 422:
+            message = 'Validation error. Please check your input.';
+            break;
+          case 429:
+            message = 'Too many requests. Please try again later.';
+            break;
+          case 500:
+            message = 'Server error. Please try again later.';
+            break;
+          default:
+            message = 'An error occurred. Please try again.';
+        }
+      } else {
+        // Detailed messages for development
+        message = data?.message || data?.error || 'An error occurred';
+        
+        // If there are validation errors, include them
+        if (data?.errors && Array.isArray(data.errors)) {
+          const validationErrors = data.errors.map(err => err.msg || err.message || err).join(', ');
+          message = `${message}. ${validationErrors}`;
+        } else if (data?.errors && typeof data.errors === 'object') {
+          const validationErrors = Object.entries(data.errors)
+            .map(([field, msg]) => `${field}: ${msg}`)
+            .join(', ');
+          message = `${message}. ${validationErrors}`;
+        }
       }
 
       switch (statusCode) {
         case 400:
-          throw new Error(`Bad request: ${message}`);
+          throw new Error(isProduction ? message : `Bad request: ${message}`);
         case 401:
-          throw new Error(`Unauthorized: ${message}`);
+          throw new Error(isProduction ? message : `Unauthorized: ${message}`);
         case 403:
-          throw new Error(`Forbidden: ${message}`);
+          throw new Error(isProduction ? message : `Forbidden: ${message}`);
         case 404:
-          throw new Error(`Not found: ${message}`);
+          throw new Error(isProduction ? message : `Not found: ${message}`);
         case 409:
-          throw new Error(`Conflict: ${message}`);
+          throw new Error(isProduction ? message : `Conflict: ${message}`);
         case 422:
-          throw new Error(`Validation error: ${message}`);
+          throw new Error(isProduction ? message : `Validation error: ${message}`);
+        case 429:
+          throw new Error(isProduction ? message : `Rate limit: ${message}`);
         case 500:
-          throw new Error(`Server error: ${message}`);
+          throw new Error(isProduction ? message : `Server error: ${message}`);
         default:
-          throw new Error(`Error ${statusCode}: ${message}`);
+          throw new Error(isProduction ? message : `Error ${statusCode}: ${message}`);
       }
     } else {
-      throw new Error(`Network error: ${error.message}`);
+      throw new Error(isProduction ? 'Network error. Please check your connection.' : `Network error: ${error.message}`);
     }
   }
 
@@ -87,9 +192,15 @@ class ApiService {
   async registerBusiness(businessData) {
     try {
       const response = await this.axios.post('/businesses/register', businessData);
-      if (response.data.token) {
+      
+      // Handle new token format (accessToken + refreshToken)
+      if (response.data.accessToken && response.data.refreshToken) {
+        setTokens(response.data.accessToken, response.data.refreshToken);
+      } else if (response.data.token) {
+        // Legacy support - migrate old token format
         localStorage.setItem(this.tokenKey, response.data.token);
       }
+      
       return response.data;
     } catch (error) {
       throw this._handleError(error);
@@ -103,7 +214,11 @@ class ApiService {
         password,
       });
 
-      if (response.data.token) {
+      // Handle new token format (accessToken + refreshToken)
+      if (response.data.accessToken && response.data.refreshToken) {
+        setTokens(response.data.accessToken, response.data.refreshToken);
+      } else if (response.data.token) {
+        // Legacy support - migrate old token format
         localStorage.setItem(this.tokenKey, response.data.token);
       }
 
@@ -113,7 +228,32 @@ class ApiService {
     }
   }
 
+  async refreshToken() {
+    try {
+      const refreshToken = getRefreshToken();
+      if (!refreshToken) {
+        throw new Error('No refresh token available');
+      }
+
+      const response = await this.axios.post('/auth/refresh', {
+        refreshToken,
+      });
+
+      if (response.data.accessToken) {
+        localStorage.setItem(this.accessTokenKey, response.data.accessToken);
+        return response.data.accessToken;
+      }
+
+      throw new Error('Invalid refresh response');
+    } catch (error) {
+      clearTokens();
+      throw this._handleError(error);
+    }
+  }
+
   async logout() {
+    clearTokens();
+    // Clear legacy token
     localStorage.removeItem(this.tokenKey);
   }
 
@@ -740,8 +880,8 @@ class ApiService {
       if (filters.allow_empty === true) params.allow_empty = 'true';
       
       // Debug logging
-      console.log('[API] exportProductsReportExcel - filters:', filters);
-      console.log('[API] exportProductsReportExcel - params:', params);
+      logger.log('[API] exportProductsReportExcel - filters:', filters);
+      logger.log('[API] exportProductsReportExcel - params:', params);
       
       const response = await this.axios.get('/reports/products/excel', {
         params,
@@ -749,7 +889,7 @@ class ApiService {
       });
       return response.data;
     } catch (error) {
-      console.error('[API] exportProductsReportExcel - error:', error);
+      logger.error('[API] exportProductsReportExcel - error:', error);
       throw this._handleError(error);
     }
   }
@@ -793,16 +933,16 @@ class ApiService {
   async getDashboardSummary() {
     try {
       const response = await this.axios.get('/dashboard/summary');
-      console.log('[API] getDashboardSummary - response:', response);
-      console.log('[API] getDashboardSummary - response.data:', response.data);
+      logger.log('[API] getDashboardSummary - response:', response);
+      logger.log('[API] getDashboardSummary - response.data:', response.data);
       // Handle both direct data and wrapped responses
       if (response.data && typeof response.data === 'object') {
         return response.data;
       }
       return response.data;
     } catch (error) {
-      console.error('[API] getDashboardSummary - error:', error);
-      console.error('[API] getDashboardSummary - error.response:', error.response);
+      logger.error('[API] getDashboardSummary - error:', error);
+      logger.error('[API] getDashboardSummary - error.response:', error.response);
       throw this._handleError(error);
     }
   }
@@ -890,12 +1030,12 @@ class ApiService {
 
   // Check if user is authenticated
   isAuthenticated() {
-    return !!localStorage.getItem(this.tokenKey);
+    return !!getAccessToken() || !!localStorage.getItem(this.tokenKey); // Legacy support
   }
 
-  // Get stored token
+  // Get stored access token
   getToken() {
-    return localStorage.getItem(this.tokenKey);
+    return getAccessToken() || localStorage.getItem(this.tokenKey); // Legacy support
   }
 }
 

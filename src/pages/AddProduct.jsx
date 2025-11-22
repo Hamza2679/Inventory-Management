@@ -19,6 +19,7 @@ import {
 import DashboardLayout from '../components/DashboardLayout';
 import { useCreateProductMutation } from '../store/api/productsApi';
 import apiService from '../services/api';
+import { validateImageFile, sanitizeFilename } from '../utils/fileValidation';
 import { AppConstants } from '../utils/constants';
 
 const AddProduct = () => {
@@ -49,7 +50,9 @@ const AddProduct = () => {
         const cats = await apiService.getCategories(null, true);
         setCategories(cats);
       } catch (err) {
-        console.error('Error loading categories:', err);
+        if (import.meta.env.DEV) {
+          console.error('Error loading categories:', err);
+        }
       }
     };
     loadData();
@@ -138,7 +141,9 @@ const AddProduct = () => {
           const brandList = await apiService.getBrands(formData.category_id);
           setBrands(brandList);
         } catch (err) {
-          console.error('Error loading brands:', err);
+          if (import.meta.env.DEV) {
+            console.error('Error loading brands:', err);
+          }
         }
       } else {
         setBrands([]);
@@ -157,15 +162,23 @@ const AddProduct = () => {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (!file.type.match('image/(png|jpeg|jpg|webp)')) {
-        setErrorMessage('Image must be PNG, JPEG, or WebP format');
+      // Use file validation utility
+      const validation = validateImageFile(file);
+      
+      if (!validation.valid) {
+        setErrorMessage(validation.errors[0]);
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setErrorMessage('Image size must be less than 5MB');
-        return;
+      
+      // Sanitize filename if needed
+      if (file.name !== sanitizeFilename(file.name)) {
+        // Create a new File object with sanitized name
+        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
+        setImageFile(sanitizedFile);
+      } else {
+        setImageFile(file);
       }
-      setImageFile(file);
+      
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result);
@@ -217,7 +230,9 @@ const AddProduct = () => {
       const errorMessage = err?.data?.message || err?.message || 'Failed to create product';
       const errorDetails = err?.data?.errors ? JSON.stringify(err.data.errors) : '';
       setErrorMessage(errorMessage + (errorDetails ? `: ${errorDetails}` : ''));
-      console.error('Product save error:', err);
+      if (import.meta.env.DEV) {
+        console.error('Product save error:', err);
+      }
     }
   };
 

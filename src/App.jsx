@@ -28,7 +28,9 @@ const App = () => {
   useEffect(() => {
     // Dispatch auth check in background (non-blocking)
     dispatch(checkAuthStatus()).catch((error) => {
-      console.error('Auth check failed:', error);
+      if (import.meta.env.DEV) {
+        console.error('Auth check failed:', error);
+      }
       // Don't let errors block the app
     });
   }, [dispatch]);

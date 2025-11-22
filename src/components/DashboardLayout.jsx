@@ -96,7 +96,10 @@ const DashboardLayout = ({ children }) => {
         .slice(0, 10);
       setActivities(sorted);
     } catch (err) {
-      console.error('Error loading activities:', err);
+      // Error loading activities - logged in development only
+      if (import.meta.env.DEV) {
+        console.error('Error loading activities:', err);
+      }
       setActivities([]);
     } finally {
       setLoadingActivities(false);

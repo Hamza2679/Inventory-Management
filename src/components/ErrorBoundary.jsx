@@ -12,7 +12,10 @@ class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('Error caught by boundary:', error, errorInfo);
+    // Only log in development to prevent information leakage
+    if (import.meta.env.DEV) {
+      console.error('Error caught by boundary:', error, errorInfo);
+    }
   }
 
   render() {
@@ -33,7 +36,9 @@ class ErrorBoundary extends React.Component {
             Something went wrong
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {this.state.error?.message || 'An unexpected error occurred'}
+            {import.meta.env.PROD 
+              ? 'An unexpected error occurred. Please try refreshing the page.' 
+              : (this.state.error?.message || 'An unexpected error occurred')}
           </Typography>
           <Button
             variant="contained"

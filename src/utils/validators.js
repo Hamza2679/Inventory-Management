@@ -17,8 +17,11 @@ export const Validators = {
       return 'Password is required';
     }
 
-    if (value.length < 6) {
-      return 'Password must be at least 6 characters long';
+    // Use the comprehensive password validator
+    const { validatePassword: validatePasswordComprehensive } = require('./passwordValidator');
+    const result = validatePasswordComprehensive(value);
+    if (!result.valid) {
+      return result.errors[0];
     }
 
     return null;

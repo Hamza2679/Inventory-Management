@@ -191,7 +191,7 @@ const ForgotPassword = () => {
                       <Typography variant="body2" sx={{ mb: 2 }}>
                         If an account with that email exists, a password reset link has been sent.
                       </Typography>
-                      {resetToken && (
+                      {resetToken && import.meta.env.DEV && (
                         <Box
                           sx={{
                             mt: 2,

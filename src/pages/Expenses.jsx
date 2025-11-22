@@ -105,7 +105,9 @@ const Expenses = () => {
       setError('');
     } catch (err) {
       setError('Failed to load expenses');
-      console.error('Error loading expenses:', err);
+      if (import.meta.env.DEV) {
+        console.error('Error loading expenses:', err);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -201,7 +203,9 @@ const Expenses = () => {
         ? expenseFormData.frequency.trim() 
         : 'one-time';
 
-      console.log('Sending expense data:', JSON.stringify(expenseData, null, 2));
+      if (import.meta.env.DEV) {
+        console.log('Sending expense data:', JSON.stringify(expenseData, null, 2));
+      }
 
       if (expenseDialogMode === 'add') {
         await apiService.createExpense(expenseData);
@@ -215,12 +219,14 @@ const Expenses = () => {
       await loadExpenses();
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      console.error('Expense error details:', {
-        message: err?.message,
-        response: err?.response?.data,
-        status: err?.response?.status,
-        fullError: err,
-      });
+      if (import.meta.env.DEV) {
+        console.error('Expense error details:', {
+          message: err?.message,
+          response: err?.response?.data,
+          status: err?.response?.status,
+          fullError: err,
+        });
+      }
       
       // Show more detailed error message
       let errorMessage = err?.message || 'Failed to save expense';
@@ -228,7 +234,9 @@ const Expenses = () => {
       // Try to extract more specific error details
       if (err?.response?.data) {
         const errorData = err.response.data;
-        console.error('Full error data:', JSON.stringify(errorData, null, 2));
+        if (import.meta.env.DEV) {
+          console.error('Full error data:', JSON.stringify(errorData, null, 2));
+        }
         
         if (errorData.errors && Array.isArray(errorData.errors)) {
           const validationErrors = errorData.errors

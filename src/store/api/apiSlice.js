@@ -1,10 +1,12 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { AppConstants } from '../../utils/constants';
+import { getAccessToken } from '../../utils/tokenRefresh';
 
 const baseQuery = fetchBaseQuery({
   baseUrl: AppConstants.BASE_URL,
   prepareHeaders: (headers, { getState }) => {
-    const token = localStorage.getItem(AppConstants.TOKEN_KEY);
+    // Try accessToken first, fallback to legacy token
+    const token = getAccessToken() || localStorage.getItem(AppConstants.TOKEN_KEY);
     if (token) {
       headers.set('authorization', `Bearer ${token}`);
     }
@@ -19,7 +21,7 @@ const baseQuery = fetchBaseQuery({
 const baseQueryWithReauth = async (args, api, extraOptions) => {
   // Handle FormData - don't set Content-Type, let browser set it
   if (args.body instanceof FormData) {
-    const token = localStorage.getItem(AppConstants.TOKEN_KEY);
+    const token = getAccessToken() || localStorage.getItem(AppConstants.TOKEN_KEY);
     const headers = new Headers();
     if (token) {
       headers.set('authorization', `Bearer ${token}`);
@@ -35,6 +37,9 @@ const baseQueryWithReauth = async (args, api, extraOptions) => {
     const data = await result.json().catch(() => ({}));
     
     if (result.status === 401) {
+      // Clear all tokens
+      localStorage.removeItem(AppConstants.ACCESS_TOKEN_KEY);
+      localStorage.removeItem(AppConstants.REFRESH_TOKEN_KEY);
       localStorage.removeItem(AppConstants.TOKEN_KEY);
       window.location.href = '/login';
       return { error: { status: 401, data } };
@@ -49,6 +54,9 @@ const baseQueryWithReauth = async (args, api, extraOptions) => {
   
   let result = await baseQuery(args, api, extraOptions);
   if (result?.error?.status === 401) {
+    // Clear all tokens
+    localStorage.removeItem(AppConstants.ACCESS_TOKEN_KEY);
+    localStorage.removeItem(AppConstants.REFRESH_TOKEN_KEY);
     localStorage.removeItem(AppConstants.TOKEN_KEY);
     window.location.href = '/login';
   }

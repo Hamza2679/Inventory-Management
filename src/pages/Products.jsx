@@ -39,6 +39,7 @@ import ImageModal from '../components/ImageModal';
 import { useGetProductsQuery, useDeleteProductMutation, useUpdateProductMutation } from '../store/api/productsApi';
 import { AppConstants } from '../utils/constants';
 import apiService from '../services/api';
+import { validateImageFile, sanitizeFilename } from '../utils/fileValidation';
 
 const Products = () => {
   const navigate = useNavigate();
@@ -136,7 +137,9 @@ const Products = () => {
         setBrands(brandsData);
         setAvailableBrands(brandsData); // Initially show all brands
       } catch (err) {
-        console.error('Error loading categories and brands:', err);
+        if (import.meta.env.DEV) {
+          console.error('Error loading categories and brands:', err);
+        }
       }
     };
     loadData();
@@ -197,7 +200,9 @@ const Products = () => {
           const brandList = await apiService.getBrands(productFormData.category_id);
           setBrands(brandList);
         } catch (err) {
-          console.error('Error loading brands:', err);
+          if (import.meta.env.DEV) {
+            console.error('Error loading brands:', err);
+          }
         }
       } else {
         setBrands([]);
@@ -267,15 +272,22 @@ const Products = () => {
   const handleProductImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (!file.type.match('image/(png|jpeg|jpg|webp)')) {
-        setProductError('Image must be PNG, JPEG, or WebP format');
+      // Use file validation utility
+      const validation = validateImageFile(file);
+      
+      if (!validation.valid) {
+        setProductError(validation.errors[0]);
         return;
       }
-      if (file.size > 5 * 1024 * 1024) {
-        setProductError('Image size must be less than 5MB');
-        return;
+      
+      // Sanitize filename if needed
+      if (file.name !== sanitizeFilename(file.name)) {
+        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
+        setProductImageFile(sanitizedFile);
+      } else {
+        setProductImageFile(file);
       }
-      setProductImageFile(file);
+      
       const reader = new FileReader();
       reader.onloadend = () => {
         setProductImagePreview(reader.result);
@@ -336,7 +348,9 @@ const Products = () => {
       const errorMessage = err?.response?.data?.message || err?.data?.message || err?.message || 'Failed to update product';
       const errorDetails = err?.response?.data?.errors ? JSON.stringify(err.response.data.errors) : '';
       setProductError(errorMessage + (errorDetails ? `: ${errorDetails}` : ''));
-      console.error('Product update error:', err);
+      if (import.meta.env.DEV) {
+        console.error('Product update error:', err);
+      }
     }
   };
 
@@ -346,7 +360,9 @@ const Products = () => {
         await deleteProduct(selectedProduct.id).unwrap();
         handleMenuClose();
       } catch (err) {
-        console.error('Error deleting product:', err);
+        if (import.meta.env.DEV) {
+          console.error('Error deleting product:', err);
+        }
       }
     }
   };

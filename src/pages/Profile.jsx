@@ -63,7 +63,9 @@ const Profile = () => {
       const businessData = await apiService.getBusiness();
       setBusiness(businessData);
     } catch (err) {
-      console.error('Error loading business:', err);
+      if (import.meta.env.DEV) {
+        console.error('Error loading business:', err);
+      }
     } finally {
       setLoadingBusiness(false);
     }

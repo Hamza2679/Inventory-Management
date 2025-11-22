@@ -32,6 +32,8 @@ import {
 } from '@mui/icons-material';
 import apiService from '../services/api';
 import { checkAuthStatus } from '../store/slices/authSlice';
+import PasswordInput from '../components/PasswordInput';
+import { validatePassword } from '../utils/passwordValidator';
 
 const RegisterBusiness = () => {
   const dispatch = useDispatch();
@@ -100,8 +102,10 @@ const RegisterBusiness = () => {
       setIsLoading(false);
       return;
     }
-    if (!formData.owner_password || formData.owner_password.length < 6) {
-      setErrorMessage('Password is required (minimum 6 characters)');
+    // Validate password with new requirements
+    const passwordValidation = validatePassword(formData.owner_password);
+    if (!passwordValidation.valid) {
+      setErrorMessage(passwordValidation.errors[0]);
       setIsLoading(false);
       return;
     }

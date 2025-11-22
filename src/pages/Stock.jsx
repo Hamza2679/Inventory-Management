@@ -115,7 +115,9 @@ const Stock = () => {
       setError('');
     } catch (err) {
       setError('Failed to load stock data');
-      console.error('Error loading stock:', err);
+      if (import.meta.env.DEV) {
+        console.error('Error loading stock:', err);
+      }
     } finally {
       setIsLoading(false);
     }

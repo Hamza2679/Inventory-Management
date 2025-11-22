@@ -1,7 +1,35 @@
+// Get environment variables with fallbacks
+const getApiUrl = () => {
+  // Check for environment variable first
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (envUrl) {
+    // Ensure HTTPS in production
+    if (import.meta.env.PROD && !envUrl.startsWith('https://')) {
+      return envUrl.replace('http://', 'https://');
+    }
+    return envUrl;
+  }
+  
+  // Production fallback - always use HTTPS
+  if (import.meta.env.PROD) {
+    return 'https://instant-berte-soflight-3b309968.koyeb.app/api';
+  }
+  
+  // Development fallback
+  return 'http://localhost:4000/api';
+};
+
+const finalApiUrl = getApiUrl();
+
 export const AppConstants = {
   // API Configuration
-  BASE_URL: 'http://localhost:4000/api',
+  BASE_URL: finalApiUrl,
+  ACCESS_TOKEN_KEY: 'accessToken',
+  REFRESH_TOKEN_KEY: 'refreshToken',
+  // Legacy support - will be removed after migration
   TOKEN_KEY: 'auth_token',
+  IS_PRODUCTION: import.meta.env.PROD,
+  IS_DEVELOPMENT: import.meta.env.DEV,
 
   // App Configuration
   APP_NAME: 'Inventory Management',
@@ -12,7 +40,8 @@ export const AppConstants = {
   MAX_PAGE_SIZE: 50,
 
   // Validation
-  MIN_PASSWORD_LENGTH: 6,
+  MIN_PASSWORD_LENGTH: 8,
+  MAX_PASSWORD_LENGTH: 128,
   MAX_NAME_LENGTH: 100,
   MAX_DESCRIPTION_LENGTH: 500,
 

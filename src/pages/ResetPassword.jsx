@@ -6,8 +6,6 @@ import {
   TextField,
   Button,
   Typography,
-  InputAdornment,
-  IconButton,
   Alert,
   Container,
   Fade,
@@ -18,11 +16,11 @@ import {
   Lock, 
   Inventory2, 
   ArrowBack, 
-  Visibility, 
-  VisibilityOff,
   CheckCircle 
 } from '@mui/icons-material';
 import apiService from '../services/api';
+import PasswordInput from '../components/PasswordInput';
+import { validatePassword } from '../utils/passwordValidator';
 
 const ResetPassword = () => {
   const navigate = useNavigate();
@@ -33,7 +31,6 @@ const ResetPassword = () => {
     password: '',
     confirmPassword: '',
   });
-  const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -53,13 +50,6 @@ const ResetPassword = () => {
     setError('');
   };
 
-  const validatePassword = (password) => {
-    if (password.length < 6) {
-      return 'Password must be at least 6 characters long';
-    }
-    return null;
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -70,9 +60,9 @@ const ResetPassword = () => {
     }
 
     // Validation
-    const passwordError = validatePassword(formData.password);
-    if (passwordError) {
-      setError(passwordError);
+    const passwordValidation = validatePassword(formData.password);
+    if (!passwordValidation.valid) {
+      setError(passwordValidation.errors[0]);
       return;
     }
 
@@ -233,17 +223,16 @@ const ResetPassword = () => {
                 {!success && (
                   <Box component="form" onSubmit={handleSubmit} sx={{ width: '100%' }}>
                     <Fade in={mounted} timeout={1200} style={{ transitionDelay: '600ms' }}>
-                      <TextField
-                        fullWidth
+                      <PasswordInput
                         label="New Password"
                         name="password"
-                        type={showPassword ? 'text' : 'password'}
                         value={formData.password}
                         onChange={handleChange}
                         required
                         disabled={loading || !token}
-                        error={!!error && formData.password.length < 6}
-                        helperText={formData.password.length > 0 && formData.password.length < 6 ? 'Minimum 6 characters' : ''}
+                        error={!!error}
+                        showStrength={true}
+                        showRequirements={true}
                         InputLabelProps={{
                           shrink: true,
                           sx: { 
@@ -251,24 +240,6 @@ const ResetPassword = () => {
                             px: 1,
                             ml: -1,
                           },
-                        }}
-                        InputProps={{
-                          startAdornment: (
-                            <InputAdornment position="start">
-                              <Lock sx={{ color: 'primary.main' }} />
-                            </InputAdornment>
-                          ),
-                          endAdornment: (
-                            <InputAdornment position="end">
-                              <IconButton
-                                onClick={() => setShowPassword(!showPassword)}
-                                edge="end"
-                                aria-label="toggle password visibility"
-                              >
-                                {showPassword ? <VisibilityOff /> : <Visibility />}
-                              </IconButton>
-                            </InputAdornment>
-                          ),
                         }}
                         sx={{ 
                           mb: 2.5,
