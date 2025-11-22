@@ -1,49 +1,46 @@
-import React, { useState, useEffect } from 'react';
 import {
+  AddCircle,
+  Clear,
+  FileDownload,
+  FilterList,
+  Warning
+} from '@mui/icons-material';
+import {
+  Alert,
+  Avatar,
+  Badge,
   Box,
-  Typography,
+  Button,
   Card,
   CardContent,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControl,
+  FormControlLabel,
   Grid,
+  IconButton,
+  InputLabel,
   List,
   ListItem,
   ListItemAvatar,
-  Avatar,
   ListItemText,
-  Button,
   MenuItem,
   Select,
-  FormControl,
-  InputLabel,
-  CircularProgress,
-  Alert,
-  Divider,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
   Switch,
-  FormControlLabel,
-  Chip,
-  Badge,
-  IconButton,
+  TextField,
+  Typography
 } from '@mui/material';
-import {
-  Analytics,
-  Inventory2,
-  Warning,
-  TrendingUp,
-  FileDownload,
-  Assessment,
-  FilterList,
-  Clear,
-  AddCircle,
-} from '@mui/icons-material';
+import React, { useEffect, useState } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
+import RoleGuard from '../components/RoleGuard';
+import { UserRole } from '../models/User';
+import apiService from '../services/api';
 import { useGetLowStockReportQuery } from '../store/api/reportsApi';
 import { useGetUsersQuery } from '../store/api/usersApi';
-import apiService from '../services/api';
 
 const Reports = () => {
   const { data: lowStockProducts = [] } = useGetLowStockReportQuery({ threshold: 5 });
@@ -486,7 +483,8 @@ const Reports = () => {
 
   return (
     <DashboardLayout>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+      <RoleGuard requiredRoles={[UserRole.OWNER, UserRole.ADMIN]}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h4" fontWeight="bold">
           Reports & Analytics
         </Typography>
@@ -1161,6 +1159,7 @@ const Reports = () => {
           </Button>
         </DialogActions>
       </Dialog>
+      </RoleGuard>
     </DashboardLayout>
   );
 };

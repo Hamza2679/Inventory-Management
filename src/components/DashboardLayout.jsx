@@ -1,62 +1,60 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
+import {
+  Add,
+  Analytics,
+  AttachMoney,
+  Category,
+  DarkMode,
+  Dashboard as DashboardIcon,
+  Delete,
+  Edit,
+  ExpandLess,
+  ExpandMore,
+  History,
+  Inventory2,
+  LightMode,
+  Logout,
+  People,
+  Person,
+  PriceCheck,
+  Receipt,
+  ShoppingCart,
+  Warehouse,
+  Warning,
+} from '@mui/icons-material';
 import {
   AppBar,
-  Toolbar,
-  Typography,
-  IconButton,
+  Avatar,
+  BottomNavigation,
+  BottomNavigationAction,
   Box,
+  Button,
+  CircularProgress,
+  Collapse,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Divider,
   Drawer,
+  IconButton,
   List,
   ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
+  Toolbar,
+  Typography,
   useMediaQuery,
-  useTheme,
-  BottomNavigation,
-  BottomNavigationAction,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogContentText,
-  DialogActions,
-  Button,
-  Divider,
-  Collapse,
-  Chip,
-  Avatar,
-  CircularProgress,
-  Card,
-  CardContent,
+  useTheme
 } from '@mui/material';
-import {
-  Dashboard as DashboardIcon,
-  Inventory2,
-  ShoppingCart,
-  People,
-  Analytics,
-  Person,
-  Logout,
-  LightMode,
-  DarkMode,
-  Warehouse,
-  Category,
-  Receipt,
-  History,
-  ExpandMore,
-  ExpandLess,
-  Add,
-  Edit,
-  Delete,
-  Warning,
-  AttachMoney,
-  PriceCheck,
-} from '@mui/icons-material';
-import { toggleTheme } from '../store/slices/themeSlice';
-import { logoutUser } from '../store/slices/authSlice';
+import React, { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useRole } from '../hooks/useRole';
 import apiService from '../services/api';
+import { logoutUser } from '../store/slices/authSlice';
+import { toggleTheme } from '../store/slices/themeSlice';
 
 const drawerWidth = 240;
 
@@ -74,6 +72,7 @@ const DashboardLayout = ({ children }) => {
 
   const { user } = useSelector((state) => state.auth);
   const { mode } = useSelector((state) => state.theme);
+  const { isOwnerOrAdmin } = useRole();
 
   // Load activities
   useEffect(() => {
@@ -104,16 +103,19 @@ const DashboardLayout = ({ children }) => {
     }
   };
 
+  // Build menu items based on user role
   const menuItems = [
     { label: 'Dashboard', icon: DashboardIcon, path: '/dashboard' },
     { label: 'Products', icon: Inventory2, path: '/products' },
-    { label: 'Pricing', icon: PriceCheck, path: '/pricing' },
+    { label: 'Pricing', icon: PriceCheck, path: '/pricing' }, // All users can view, but only owner/admin can edit
     { label: 'Categories', icon: Category, path: '/categories' },
     { label: 'Stock', icon: Warehouse, path: '/stock' },
     { label: 'Sales', icon: ShoppingCart, path: '/sales' },
     { label: 'Expenses', icon: Receipt, path: '/expenses' },
-    ...(user?.isAdmin ? [{ label: 'Users', icon: People, path: '/users' }] : []),
-    { label: 'Reports', icon: Analytics, path: '/reports' },
+    // Users - Owner/Admin only
+    ...(isOwnerOrAdmin ? [{ label: 'Users', icon: People, path: '/users' }] : []),
+    // Reports - Owner/Admin only
+    ...(isOwnerOrAdmin ? [{ label: 'Reports', icon: Analytics, path: '/reports' }] : []),
     { label: 'Profile', icon: Person, path: '/profile' },
   ];
 

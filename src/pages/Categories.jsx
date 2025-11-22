@@ -32,6 +32,8 @@ import {
   MenuItem,
   TextField,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -41,6 +43,9 @@ import apiService from '../services/api';
 import { AppConstants } from '../utils/constants';
 
 const Categories = () => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isTablet = useMediaQuery(theme.breakpoints.down('md'));
   const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
   const [flatCategories, setFlatCategories] = useState([]); // Flat list for easier manipulation
@@ -757,10 +762,15 @@ const Categories = () => {
   // Render functions
   const renderBreadcrumbs = () => {
     return (
-      <Box sx={{ mb: 2 }}>
+      <Box sx={{ mb: 2, overflow: 'hidden' }}>
         <Breadcrumbs
           separator={<NavigateNext fontSize="small" />}
           aria-label="breadcrumb"
+          sx={{
+            '& .MuiBreadcrumbs-ol': {
+              flexWrap: isMobile ? 'wrap' : 'nowrap',
+            },
+          }}
         >
           {navigationState.breadcrumbs.map((crumb, index) => (
             <Link
@@ -776,6 +786,7 @@ const Categories = () => {
               sx={{
                 textDecoration: 'none',
                 cursor: index < navigationState.breadcrumbs.length - 1 ? 'pointer' : 'default',
+                fontSize: isMobile ? '0.75rem' : 'inherit',
                 '&:hover': {
                   textDecoration: index < navigationState.breadcrumbs.length - 1 ? 'underline' : 'none',
                 },
@@ -798,14 +809,23 @@ const Categories = () => {
 
     return (
       <Box>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant="h5" fontWeight="bold">
+        <Box sx={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: isMobile ? 'flex-start' : 'center', 
+          mb: 2,
+          flexDirection: isMobile ? 'column' : 'row',
+          gap: isMobile ? 2 : 0,
+        }}>
+          <Typography variant={isMobile ? "h6" : "h5"} fontWeight="bold">
             All Categories
           </Typography>
           <Button
             variant="contained"
             startIcon={<Add />}
             onClick={() => handleOpenAddCategory()}
+            fullWidth={isMobile}
+            size={isMobile ? "medium" : "large"}
           >
             Add Category
           </Button>
@@ -819,7 +839,7 @@ const Categories = () => {
             </Typography>
           </Card>
         ) : (
-          <Grid container spacing={2}>
+          <Grid container spacing={isMobile ? 1.5 : 2}>
             {filteredRootCategories.map((category) => {
               const children = getChildren(category.id);
               const categoryBrands = getBrandsForCategory(category.id);
@@ -830,7 +850,7 @@ const Categories = () => {
               });
               
               return (
-                <Grid item xs={12} sm={6} md={4} key={category.id}>
+                <Grid item xs={12} sm={6} md={4} lg={3} key={category.id}>
                   <Card
                     sx={{
                       height: '100%',
@@ -844,13 +864,13 @@ const Categories = () => {
                   >
                     <CardActionArea onClick={() => handleCategoryClick(category)}>
                       <CardContent>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: isMobile ? 1.5 : 2, mb: 2 }}>
                           {category.image_url ? (
                             <Avatar
                               src={category.image_url}
                               sx={{ 
-                                width: 56, 
-                                height: 56,
+                                width: isMobile ? 48 : 56, 
+                                height: isMobile ? 48 : 56,
                                 cursor: 'pointer',
                                 '&:hover': {
                                   opacity: 0.8,
@@ -867,30 +887,51 @@ const Categories = () => {
                               }}
                             />
                           ) : (
-                            <Avatar sx={{ bgcolor: 'primary.main', width: 56, height: 56 }}>
+                            <Avatar sx={{ bgcolor: 'primary.main', width: isMobile ? 48 : 56, height: isMobile ? 48 : 56 }}>
                               <Category />
                             </Avatar>
                           )}
-                          <Box sx={{ flexGrow: 1 }}>
-                            <Typography variant="h6" fontWeight="bold">
+                          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                            <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold" noWrap={isMobile}>
                               {category.name}
                             </Typography>
                             {category.description && (
-                              <Typography variant="body2" color="text.secondary" noWrap>
+                              <Typography 
+                                variant="body2" 
+                                color="text.secondary" 
+                                noWrap={!isMobile}
+                                sx={{ 
+                                  fontSize: isMobile ? '0.75rem' : 'inherit',
+                                  overflow: isMobile ? 'hidden' : 'visible',
+                                  textOverflow: isMobile ? 'ellipsis' : 'clip',
+                                }}
+                              >
                                 {category.description}
                               </Typography>
                             )}
-                            {category.depth !== undefined && (
+                            {category.depth !== undefined && !isMobile && (
                               <Typography variant="caption" color="text.secondary">
                                 Depth: {category.depth}
                               </Typography>
                             )}
                           </Box>
                         </Box>
-                        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1 }}>
-                          <Chip label={`${children.length} Children`} size="small" />
-                          <Chip label={`${categoryBrands.length} Brands`} size="small" />
-                          <Chip label={`${categoryProducts.length} Products`} size="small" />
+                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', mb: 1 }}>
+                          <Chip 
+                            label={`${children.length} Children`} 
+                            size="small" 
+                            sx={{ fontSize: isMobile ? '0.7rem' : 'inherit' }}
+                          />
+                          <Chip 
+                            label={`${categoryBrands.length} Brands`} 
+                            size="small" 
+                            sx={{ fontSize: isMobile ? '0.7rem' : 'inherit' }}
+                          />
+                          <Chip 
+                            label={`${categoryProducts.length} Products`} 
+                            size="small" 
+                            sx={{ fontSize: isMobile ? '0.7rem' : 'inherit' }}
+                          />
                         </Box>
                       </CardContent>
                     </CardActionArea>
@@ -940,53 +981,77 @@ const Categories = () => {
 
     return (
       <Box>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-          <Box>
-            <Typography variant="h4" fontWeight="bold" gutterBottom>
+        <Box sx={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: isMobile ? 'flex-start' : 'center', 
+          mb: 3,
+          flexDirection: isMobile ? 'column' : 'row',
+          gap: isMobile ? 2 : 0,
+        }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant={isMobile ? "h5" : "h4"} fontWeight="bold" gutterBottom>
               {category.name}
             </Typography>
             {category.description && (
-              <Typography variant="body1" color="text.secondary">
+              <Typography variant={isMobile ? "body2" : "body1"} color="text.secondary">
                 {category.description}
               </Typography>
             )}
-            {category.path && (
+            {category.path && !isMobile && (
               <Typography variant="caption" color="text.secondary">
                 Path: {category.path} | Depth: {category.depth || 0}
               </Typography>
             )}
           </Box>
-          <Box sx={{ display: 'flex', gap: 1 }}>
+          <Box sx={{ 
+            display: 'flex', 
+            gap: 1, 
+            flexWrap: 'wrap',
+            width: isMobile ? '100%' : 'auto',
+            '& > button': {
+              flex: isMobile ? '1 1 auto' : 'none',
+              minWidth: isMobile ? '120px' : 'auto',
+            },
+          }}>
             <Button
               variant="outlined"
               startIcon={<Add />}
               onClick={() => handleOpenAddCategory(category.id)}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
             >
-              Add Child Category
+              {isMobile ? 'Child' : 'Add Child Category'}
             </Button>
             <Button
               variant="outlined"
               startIcon={<Add />}
               onClick={() => handleOpenAddBrand(category.id)}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
             >
-              Add Brand
+              {isMobile ? 'Brand' : 'Add Brand'}
             </Button>
             <Button
               variant="outlined"
               startIcon={<Add />}
               onClick={() => handleAddProduct(category.id)}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
             >
-              Add Product
+              {isMobile ? 'Product' : 'Add Product'}
             </Button>
             <IconButton
               color="primary"
               onClick={() => handleOpenEditCategory(category)}
+              size={isMobile ? "medium" : "large"}
             >
               <Edit />
             </IconButton>
             <IconButton
               color="error"
               onClick={() => handleDeleteCategory(category)}
+              size={isMobile ? "medium" : "large"}
             >
               <Delete />
             </IconButton>
@@ -995,8 +1060,16 @@ const Categories = () => {
 
         {/* Child Categories Section */}
         <Box sx={{ mb: 3 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-            <Typography variant="h6" fontWeight="bold">
+          <Box sx={{ 
+            display: 'flex', 
+            justifyContent: 'space-between', 
+            alignItems: 'center', 
+            mb: 2,
+            flexDirection: isMobile ? 'column' : 'row',
+            gap: isMobile ? 1 : 0,
+            alignItems: isMobile ? 'flex-start' : 'center',
+          }}>
+            <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold">
               Child Categories ({children.length})
             </Typography>
             {children.length === 0 && (
@@ -1011,7 +1084,7 @@ const Categories = () => {
             )}
           </Box>
           {children.length > 0 ? (
-            <Grid container spacing={2}>
+            <Grid container spacing={isMobile ? 1.5 : 2}>
               {children.map((child) => {
                 const childChildren = getChildren(child.id);
                 const childBrands = getBrandsForCategory(child.id);
@@ -1022,7 +1095,7 @@ const Categories = () => {
                 });
                 
                 return (
-                  <Grid item xs={12} sm={6} md={4} key={child.id}>
+                  <Grid item xs={12} sm={6} md={4} lg={3} key={child.id}>
                     <Card
                       sx={{
                         height: '100%',
@@ -1034,13 +1107,13 @@ const Categories = () => {
                     >
                       <CardActionArea onClick={() => handleCategoryClick(child)}>
                         <CardContent>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: isMobile ? 1.5 : 2, mb: 1 }}>
                             {child.image_url ? (
                               <Avatar
                                 src={child.image_url}
                                 sx={{ 
-                                  width: 40, 
-                                  height: 40,
+                                  width: isMobile ? 36 : 40, 
+                                  height: isMobile ? 36 : 40,
                                   cursor: 'pointer',
                                   '&:hover': {
                                     opacity: 0.8,
@@ -1057,12 +1130,12 @@ const Categories = () => {
                                 }}
                               />
                             ) : (
-                              <Avatar sx={{ bgcolor: 'secondary.main', width: 40, height: 40 }}>
-                                <Category sx={{ fontSize: 20 }} />
+                              <Avatar sx={{ bgcolor: 'secondary.main', width: isMobile ? 36 : 40, height: isMobile ? 36 : 40 }}>
+                                <Category sx={{ fontSize: isMobile ? 18 : 20 }} />
                               </Avatar>
                             )}
-                            <Box sx={{ flexGrow: 1 }}>
-                              <Typography variant="h6" fontWeight="bold">
+                            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                              <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold" noWrap={isMobile}>
                                 {child.name}
                               </Typography>
                               {child.depth !== undefined && (
@@ -1130,11 +1203,11 @@ const Categories = () => {
 
         {/* Brands Section */}
         <Box sx={{ mb: 3 }}>
-          <Typography variant="h6" fontWeight="bold" gutterBottom>
+          <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold" gutterBottom>
             Brands ({categoryBrands.length})
           </Typography>
           {categoryBrands.length > 0 ? (
-            <Grid container spacing={2}>
+            <Grid container spacing={isMobile ? 1.5 : 2}>
               {categoryBrands.map((brand) => {
                 const brandIdNum = normalizeId(brand.id);
                 const brandProducts = products.filter(p => {
@@ -1143,7 +1216,7 @@ const Categories = () => {
                 });
                 
                 return (
-                  <Grid item xs={12} sm={6} md={4} key={brand.id}>
+                  <Grid item xs={12} sm={6} md={4} lg={3} key={brand.id}>
                     <Card
                       sx={{
                         height: '100%',
@@ -1155,14 +1228,14 @@ const Categories = () => {
                     >
                       <CardActionArea onClick={() => handleBrandClick(brand)}>
                         <CardContent>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: isMobile ? 1.5 : 2, mb: 1 }}>
                             {brand.image_url ? (
                               <Avatar
                                 src={brand.image_url}
                                 sx={{ 
                                   bgcolor: 'secondary.main', 
-                                  width: 40, 
-                                  height: 40,
+                                  width: isMobile ? 36 : 40, 
+                                  height: isMobile ? 36 : 40,
                                   cursor: 'pointer',
                                   '&:hover': {
                                     opacity: 0.8,
@@ -1179,11 +1252,11 @@ const Categories = () => {
                                 }}
                               />
                             ) : (
-                              <Avatar sx={{ bgcolor: 'secondary.main', width: 40, height: 40 }}>
-                                <Label sx={{ fontSize: 20 }} />
+                              <Avatar sx={{ bgcolor: 'secondary.main', width: isMobile ? 36 : 40, height: isMobile ? 36 : 40 }}>
+                                <Label sx={{ fontSize: isMobile ? 18 : 20 }} />
                               </Avatar>
                             )}
-                            <Typography variant="h6" fontWeight="bold">
+                            <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold" noWrap={isMobile} sx={{ flex: 1, minWidth: 0 }}>
                               {brand.name}
                             </Typography>
                           </Box>
@@ -1246,33 +1319,42 @@ const Categories = () => {
           </Box>
         ) : categoryProducts.length > 0 ? (
           <Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Typography variant="h6" fontWeight="bold">
+            <Box sx={{ 
+              display: 'flex', 
+              justifyContent: 'space-between', 
+              alignItems: 'center', 
+              mb: 2,
+              flexDirection: isMobile ? 'column' : 'row',
+              gap: isMobile ? 1 : 0,
+              alignItems: isMobile ? 'flex-start' : 'center',
+            }}>
+              <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold">
                 Products ({categoryProducts.length})
               </Typography>
               <Button
                 variant="outlined"
                 size="small"
                 onClick={() => handleViewAllProducts(category.id)}
+                fullWidth={isMobile}
               >
                 View All Products
               </Button>
             </Box>
-            <Grid container spacing={2}>
+            <Grid container spacing={isMobile ? 1.5 : 2}>
               {categoryProducts.slice(0, 6).map((product) => {
                 const imageUrl = product.image_url || product.imageUrl;
                 return (
-                <Grid item xs={12} sm={6} md={4} key={product.id}>
+                <Grid item xs={12} sm={6} md={4} lg={3} key={product.id}>
                   <Card>
                     <CardContent>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: isMobile ? 1 : 2 }}>
                         {imageUrl ? (
                           <Avatar 
                             src={imageUrl} 
                             sx={{ 
                               bgcolor: 'primary.main', 
-                              width: 48, 
-                              height: 48,
+                              width: isMobile ? 40 : 48, 
+                              height: isMobile ? 40 : 48,
                               cursor: 'pointer',
                               '&:hover': {
                                 opacity: 0.8,
@@ -1291,15 +1373,19 @@ const Categories = () => {
                             <Inventory2 />
                           </Avatar>
                         ) : (
-                          <Avatar sx={{ bgcolor: 'primary.main', width: 48, height: 48 }}>
+                          <Avatar sx={{ bgcolor: 'primary.main', width: isMobile ? 40 : 48, height: isMobile ? 40 : 48 }}>
                             <Inventory2 />
                           </Avatar>
                         )}
-                        <Box sx={{ flexGrow: 1 }}>
-                          <Typography variant="subtitle1" fontWeight="bold">
+                        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                          <Typography variant={isMobile ? "body2" : "subtitle1"} fontWeight="bold" noWrap={isMobile}>
                             {product.name}
                           </Typography>
-                          <Typography variant="body2" color="text.secondary">
+                          <Typography 
+                            variant="body2" 
+                            color="text.secondary"
+                            sx={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}
+                          >
                             SKU: {product.sku || 'N/A'} • Br {product.price || '0.00'}
                           </Typography>
                         </Box>
@@ -1351,34 +1437,49 @@ const Categories = () => {
 
     return (
       <Box>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-          <Box>
-            <Typography variant="h4" fontWeight="bold" gutterBottom>
+        <Box sx={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: isMobile ? 'flex-start' : 'center', 
+          mb: 3,
+          flexDirection: isMobile ? 'column' : 'row',
+          gap: isMobile ? 2 : 0,
+        }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant={isMobile ? "h5" : "h4"} fontWeight="bold" gutterBottom>
               {brand.name}
             </Typography>
             {brand.description && (
-              <Typography variant="body1" color="text.secondary">
+              <Typography variant={isMobile ? "body2" : "body1"} color="text.secondary">
                 {brand.description}
               </Typography>
             )}
           </Box>
-          <Box sx={{ display: 'flex', gap: 1 }}>
+          <Box sx={{ 
+            display: 'flex', 
+            gap: 1,
+            width: isMobile ? '100%' : 'auto',
+          }}>
             <Button
               variant="outlined"
               startIcon={<Add />}
               onClick={() => handleAddProduct(brand.category_id, brand.id)}
+              size={isMobile ? "small" : "medium"}
+              fullWidth={isMobile}
             >
               Add Product
             </Button>
             <IconButton
               color="primary"
               onClick={() => handleOpenEditBrand(brand)}
+              size={isMobile ? "medium" : "large"}
             >
               <Edit />
             </IconButton>
             <IconButton
               color="error"
               onClick={() => handleDeleteBrand(brand)}
+              size={isMobile ? "medium" : "large"}
             >
               <Delete />
             </IconButton>
@@ -1392,33 +1493,42 @@ const Categories = () => {
           </Box>
         ) : brandProducts.length > 0 ? (
           <Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Typography variant="h6" fontWeight="bold">
+            <Box sx={{ 
+              display: 'flex', 
+              justifyContent: 'space-between', 
+              alignItems: 'center', 
+              mb: 2,
+              flexDirection: isMobile ? 'column' : 'row',
+              gap: isMobile ? 1 : 0,
+              alignItems: isMobile ? 'flex-start' : 'center',
+            }}>
+              <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold">
                 Products ({brandProducts.length})
               </Typography>
               <Button
                 variant="outlined"
                 size="small"
                 onClick={() => handleViewAllProducts(brand.category_id, brand.id)}
+                fullWidth={isMobile}
               >
                 View All Products
               </Button>
             </Box>
-            <Grid container spacing={2}>
+            <Grid container spacing={isMobile ? 1.5 : 2}>
               {brandProducts.slice(0, 12).map((product) => {
                 const imageUrl = product.image_url || product.imageUrl;
                 return (
-                <Grid item xs={12} sm={6} md={4} key={product.id}>
+                <Grid item xs={12} sm={6} md={4} lg={3} key={product.id}>
                   <Card>
                     <CardContent>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: isMobile ? 1 : 2 }}>
                         {imageUrl ? (
                           <Avatar 
                             src={imageUrl} 
                             sx={{ 
                               bgcolor: 'primary.main', 
-                              width: 48, 
-                              height: 48,
+                              width: isMobile ? 40 : 48, 
+                              height: isMobile ? 40 : 48,
                               cursor: 'pointer',
                               '&:hover': {
                                 opacity: 0.8,
@@ -1437,15 +1547,19 @@ const Categories = () => {
                             <Inventory2 />
                           </Avatar>
                         ) : (
-                          <Avatar sx={{ bgcolor: 'primary.main', width: 48, height: 48 }}>
+                          <Avatar sx={{ bgcolor: 'primary.main', width: isMobile ? 40 : 48, height: isMobile ? 40 : 48 }}>
                             <Inventory2 />
                           </Avatar>
                         )}
-                        <Box sx={{ flexGrow: 1 }}>
-                          <Typography variant="subtitle1" fontWeight="bold">
+                        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                          <Typography variant={isMobile ? "body2" : "subtitle1"} fontWeight="bold" noWrap={isMobile}>
                             {product.name}
                           </Typography>
-                          <Typography variant="body2" color="text.secondary">
+                          <Typography 
+                            variant="body2" 
+                            color="text.secondary"
+                            sx={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}
+                          >
                             SKU: {product.sku || 'N/A'} • Br {product.price || '0.00'}
                           </Typography>
                         </Box>
@@ -1533,8 +1647,15 @@ const Categories = () => {
         imageUrl={selectedBrandImage}
         productName={selectedBrandImageName}
       />
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h4" fontWeight="bold">
+      <Box sx={{ 
+        display: 'flex', 
+        justifyContent: 'space-between', 
+        alignItems: isMobile ? 'flex-start' : 'center', 
+        mb: 3,
+        flexDirection: isMobile ? 'column' : 'row',
+        gap: isMobile ? 2 : 0,
+      }}>
+        <Typography variant={isMobile ? "h5" : "h4"} fontWeight="bold">
           Categories & Brands
         </Typography>
         {navigationState.view !== 'categories' && (
@@ -1542,6 +1663,8 @@ const Categories = () => {
             variant="outlined"
             startIcon={<ArrowBack />}
             onClick={handleBack}
+            size={isMobile ? "small" : "medium"}
+            fullWidth={isMobile}
           >
             Back
           </Button>
@@ -1589,11 +1712,17 @@ const Categories = () => {
       )}
 
       {/* Add/Edit Category Dialog */}
-      <Dialog open={categoryDialogOpen} onClose={() => setCategoryDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog 
+        open={categoryDialogOpen} 
+        onClose={() => setCategoryDialogOpen(false)} 
+        maxWidth="sm" 
+        fullWidth
+        fullScreen={isMobile}
+      >
         <DialogTitle>
           {categoryDialogMode === 'add' ? 'Add Category' : 'Edit Category'}
         </DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ px: isMobile ? 2 : 3 }}>
           <Grid container spacing={2} sx={{ mt: 1 }}>
             {categoryFormData.parent_id === null && categoryDialogMode === 'add' && (
               <Grid item xs={12}>
@@ -1658,7 +1787,13 @@ const Categories = () => {
                   <img
                     src={categoryImagePreview}
                     alt="Preview"
-                    style={{ maxWidth: '200px', maxHeight: '200px', objectFit: 'contain' }}
+                    style={{ 
+                      maxWidth: isMobile ? '100%' : '200px', 
+                      maxHeight: isMobile ? '200px' : '200px', 
+                      objectFit: 'contain',
+                      width: '100%',
+                      height: 'auto',
+                    }}
                   />
                 </Box>
               )}
@@ -1673,20 +1808,37 @@ const Categories = () => {
             )}
           </Grid>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setCategoryDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleCategorySubmit} variant="contained">
+        <DialogActions sx={{ px: isMobile ? 2 : 3, pb: isMobile ? 2 : 1, flexDirection: isMobile ? 'column-reverse' : 'row', gap: isMobile ? 1 : 0 }}>
+          <Button 
+            onClick={() => setCategoryDialogOpen(false)}
+            fullWidth={isMobile}
+            size={isMobile ? "medium" : "medium"}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleCategorySubmit} 
+            variant="contained"
+            fullWidth={isMobile}
+            size={isMobile ? "medium" : "medium"}
+          >
             {categoryDialogMode === 'add' ? 'Create' : 'Update'}
           </Button>
         </DialogActions>
       </Dialog>
 
       {/* Add/Edit Brand Dialog */}
-      <Dialog open={brandDialogOpen} onClose={() => setBrandDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog 
+        open={brandDialogOpen} 
+        onClose={() => setBrandDialogOpen(false)} 
+        maxWidth="sm" 
+        fullWidth
+        fullScreen={isMobile}
+      >
         <DialogTitle>
           {brandDialogMode === 'add' ? 'Add Brand' : 'Edit Brand'}
         </DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ px: isMobile ? 2 : 3 }}>
           <Grid container spacing={2} sx={{ mt: 1 }}>
             <Grid item xs={12}>
               <TextField
@@ -1741,7 +1893,13 @@ const Categories = () => {
                   <img
                     src={brandImagePreview}
                     alt="Preview"
-                    style={{ maxWidth: '200px', maxHeight: '200px', objectFit: 'contain' }}
+                    style={{ 
+                      maxWidth: isMobile ? '100%' : '200px', 
+                      maxHeight: isMobile ? '200px' : '200px', 
+                      objectFit: 'contain',
+                      width: '100%',
+                      height: 'auto',
+                    }}
                   />
                 </Box>
               )}
@@ -1756,20 +1914,37 @@ const Categories = () => {
             )}
           </Grid>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setBrandDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleBrandSubmit} variant="contained">
+        <DialogActions sx={{ px: isMobile ? 2 : 3, pb: isMobile ? 2 : 1, flexDirection: isMobile ? 'column-reverse' : 'row', gap: isMobile ? 1 : 0 }}>
+          <Button 
+            onClick={() => setBrandDialogOpen(false)}
+            fullWidth={isMobile}
+            size={isMobile ? "medium" : "medium"}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleBrandSubmit} 
+            variant="contained"
+            fullWidth={isMobile}
+            size={isMobile ? "medium" : "medium"}
+          >
             {brandDialogMode === 'add' ? 'Create' : 'Update'}
           </Button>
         </DialogActions>
       </Dialog>
 
       {/* Add/Edit Product Dialog */}
-      <Dialog open={productDialogOpen} onClose={() => setProductDialogOpen(false)} maxWidth="sm" fullWidth>
+      <Dialog 
+        open={productDialogOpen} 
+        onClose={() => setProductDialogOpen(false)} 
+        maxWidth="sm" 
+        fullWidth
+        fullScreen={isMobile}
+      >
         <DialogTitle>
           {productDialogMode === 'add' ? 'Add Product' : 'Edit Product'}
         </DialogTitle>
-        <DialogContent>
+        <DialogContent sx={{ px: isMobile ? 2 : 3 }}>
           <Grid container spacing={2} sx={{ mt: 1 }}>
             <Grid item xs={12}>
               <TextField
@@ -1897,7 +2072,13 @@ const Categories = () => {
                   <img
                     src={productImagePreview}
                     alt="Preview"
-                    style={{ maxWidth: '200px', maxHeight: '200px', objectFit: 'contain' }}
+                    style={{ 
+                      maxWidth: isMobile ? '100%' : '200px', 
+                      maxHeight: isMobile ? '200px' : '200px', 
+                      objectFit: 'contain',
+                      width: '100%',
+                      height: 'auto',
+                    }}
                   />
                 </Box>
               )}
@@ -1913,9 +2094,20 @@ const Categories = () => {
             )}
           </Grid>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setProductDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleProductSubmit} variant="contained">
+        <DialogActions sx={{ px: isMobile ? 2 : 3, pb: isMobile ? 2 : 1, flexDirection: isMobile ? 'column-reverse' : 'row', gap: isMobile ? 1 : 0 }}>
+          <Button 
+            onClick={() => setProductDialogOpen(false)}
+            fullWidth={isMobile}
+            size={isMobile ? "medium" : "medium"}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleProductSubmit} 
+            variant="contained"
+            fullWidth={isMobile}
+            size={isMobile ? "medium" : "medium"}
+          >
             {productDialogMode === 'add' ? 'Create' : 'Update'}
           </Button>
         </DialogActions>

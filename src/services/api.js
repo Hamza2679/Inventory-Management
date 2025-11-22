@@ -117,6 +117,29 @@ class ApiService {
     localStorage.removeItem(this.tokenKey);
   }
 
+  async forgotPassword(email) {
+    try {
+      const response = await this.axios.post('/auth/forgot-password', {
+        email,
+      });
+      return response.data;
+    } catch (error) {
+      throw this._handleError(error);
+    }
+  }
+
+  async resetPassword(token, password) {
+    try {
+      const response = await this.axios.post('/auth/reset-password', {
+        token,
+        password,
+      });
+      return response.data;
+    } catch (error) {
+      throw this._handleError(error);
+    }
+  }
+
   async getProfile() {
     try {
       const response = await this.axios.get('/auth/me');

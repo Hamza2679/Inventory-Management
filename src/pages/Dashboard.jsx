@@ -1,50 +1,50 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useSelector } from 'react-redux';
+import {
+  Analytics,
+  AttachMoney,
+  Category,
+  Inventory2,
+  Label,
+  ShoppingCart,
+  TrendingDown,
+  TrendingUp,
+  Warehouse,
+  Warning
+} from '@mui/icons-material';
 import {
   Box,
-  Typography,
-  Grid,
+  Button,
   Card,
   CardContent,
+  Chip,
+  CircularProgress,
+  Divider,
+  Grid,
   List,
   ListItem,
   ListItemIcon,
   ListItemText,
-  CircularProgress,
-  Chip,
-  Divider,
-  Button,
+  Typography,
 } from '@mui/material';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Inventory2,
-  AttachMoney,
-  Category,
-  Analytics,
-  ShoppingCart,
-  Warning,
-  TrendingUp,
-  TrendingDown,
-  Warehouse,
-  Receipt,
-  Label,
-} from '@mui/icons-material';
-import {
-  LineChart,
-  Line,
-  BarChart,
   Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
 } from 'recharts';
-import DashboardLayout from '../components/DashboardLayout';
 import DashboardCard from '../components/DashboardCard';
+import DashboardLayout from '../components/DashboardLayout';
+import { useRole } from '../hooks/useRole';
 import apiService from '../services/api';
 
 const Dashboard = () => {
+  const { isOwnerOrAdmin } = useRole();
   const [dashboardData, setDashboardData] = useState(null);
   const [salesGraphData, setSalesGraphData] = useState(null);
   const [stockGraphData, setStockGraphData] = useState(null);
@@ -392,14 +392,16 @@ const Dashboard = () => {
             color="#0CC7E8"
           />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <DashboardCard
-            title="Total Stock Value"
-            value={`Br ${formatCurrency(overview?.total_stock_value || 0)}`}
-            icon={AttachMoney}
-            color="#4caf50"
-          />
-        </Grid>
+        {isOwnerOrAdmin && (
+          <Grid item xs={12} sm={6} md={3}>
+            <DashboardCard
+              title="Total Stock Value"
+              value={`Br ${formatCurrency(overview?.total_stock_value || 0)}`}
+              icon={AttachMoney}
+              color="#4caf50"
+            />
+          </Grid>
+        )}
         <Grid item xs={12} sm={6} md={3}>
           <DashboardCard
             title="Low Stock Items"
@@ -408,18 +410,20 @@ const Dashboard = () => {
             color={(overview?.low_stock_count || 0) > 0 ? "#f44336" : "#4caf50"}
           />
         </Grid>
-        <Grid item xs={12} sm={6} md={3}>
-          <DashboardCard
-            title="Today's Revenue"
-            value={`Br ${formatCurrency(overview?.today_sales?.revenue || 0)}`}
-            icon={ShoppingCart}
-            color="#2196f3"
-          />
-        </Grid>
+        {isOwnerOrAdmin && (
+          <Grid item xs={12} sm={6} md={3}>
+            <DashboardCard
+              title="Today's Revenue"
+              value={`Br ${formatCurrency(overview?.today_sales?.revenue || 0)}`}
+              icon={ShoppingCart}
+              color="#2196f3"
+            />
+          </Grid>
+        )}
       </Grid>
 
-      {/* This Month Summary */}
-      {overview?.this_month && (
+      {/* This Month Summary - Owner/Admin only */}
+      {isOwnerOrAdmin && overview?.this_month && (
         <Grid container spacing={3} sx={{ mb: 4 }}>
           <Grid item xs={12} md={6}>
             <Card>
@@ -547,8 +551,8 @@ const Dashboard = () => {
         </Grid>
       )}
 
-      {/* Sales Graph */}
-      {salesGraphData && (
+      {/* Sales Graph - Owner/Admin only */}
+      {isOwnerOrAdmin && salesGraphData && (
         <Card sx={{ mb: 3 }}>
           <CardContent>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
@@ -598,8 +602,8 @@ const Dashboard = () => {
         </Card>
       )}
 
-      {/* Stock Value Graph */}
-      {stockGraphData && (
+      {/* Stock Value Graph - Owner/Admin only */}
+      {isOwnerOrAdmin && stockGraphData && (
         <Card sx={{ mb: 3 }}>
           <CardContent>
             <Typography variant="h6" fontWeight="bold" gutterBottom>

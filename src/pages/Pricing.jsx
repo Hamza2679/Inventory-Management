@@ -1,44 +1,51 @@
-import React, { useState, useEffect } from 'react';
 import {
+  AttachMoney,
+  Check,
+  Clear,
+  Close,
+  Edit,
+  Inventory2,
+  Refresh,
+  Save,
+  Search,
+} from '@mui/icons-material';
+import {
+  Alert,
+  Avatar,
   Box,
-  Typography,
   Button,
   Card,
-  TextField,
+  Chip,
+  CircularProgress,
+  Grid,
+  IconButton,
   InputAdornment,
+  MenuItem,
+  Paper,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  Paper,
-  CircularProgress,
-  Alert,
-  Grid,
-  Chip,
-  IconButton,
+  TextField,
   Tooltip,
-  MenuItem,
-  Avatar,
+  Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
-import {
-  Search,
-  Save,
-  Refresh,
-  AttachMoney,
-  Edit,
-  Check,
-  Close,
-  Clear,
-  Inventory2,
-} from '@mui/icons-material';
+import React, { useEffect, useState } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
 import ImageModal from '../components/ImageModal';
-import { useGetProductsQuery, useUpdateProductMutation } from '../store/api/productsApi';
+import { useRole } from '../hooks/useRole';
 import apiService from '../services/api';
+import { useGetProductsQuery, useUpdateProductMutation } from '../store/api/productsApi';
 
 const Pricing = () => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isTablet = useMediaQuery(theme.breakpoints.down('md'));
+  const { isOwnerOrAdmin } = useRole();
   const [selectedCategoryPath, setSelectedCategoryPath] = useState([]); // Array of category IDs representing hierarchy path
   
   // Derive selectedCategoryId from the deepest category in the path
@@ -358,18 +365,25 @@ const Pricing = () => {
         productName={selectedImageProductName}
       />
       <Box sx={{ mb: 3 }}>
-        <Typography variant="h4" fontWeight="bold" gutterBottom>
+        <Typography variant={isMobile ? "h5" : "h4"} fontWeight="bold" gutterBottom>
           Product Pricing
         </Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant={isMobile ? "caption" : "body2"} color="text.secondary">
           Manage selling prices for all products. Base price × 1.35 = Calculated selling price
         </Typography>
       </Box>
 
       {/* Search and Filter */}
-      <Card sx={{ p: 2, mb: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant="h6" fontWeight="bold">
+      <Card sx={{ p: isMobile ? 1.5 : 2, mb: 3 }}>
+        <Box sx={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: isMobile ? 'flex-start' : 'center', 
+          mb: 2,
+          flexDirection: isMobile ? 'column' : 'row',
+          gap: isMobile ? 1 : 0,
+        }}>
+          <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold">
             Filters
           </Typography>
           {(selectedCategoryPath.length > 0 || selectedBrandId || searchTerm) && (
@@ -381,12 +395,13 @@ const Pricing = () => {
                 setSelectedBrandId('');
                 setSearchTerm('');
               }}
+              fullWidth={isMobile}
             >
               Clear All
             </Button>
           )}
         </Box>
-        <Grid container spacing={2}>
+        <Grid container spacing={isMobile ? 1.5 : 2}>
           {/* Search Box */}
           <Grid item xs={12} md={selectedCategoryPath.length > 0 ? 6 : 12}>
             <TextField
@@ -485,25 +500,37 @@ const Pricing = () => {
         </Alert>
       )}
 
-      {/* Action Buttons */}
-      <Box sx={{ display: 'flex', gap: 2, mb: 2, justifyContent: 'flex-end' }}>
-        <Button
-          variant="outlined"
-          startIcon={<Refresh />}
-          onClick={handleResetAll}
-          disabled={saving || modifiedIds.size === 0}
-        >
-          Reset All to Calculated
-        </Button>
-        <Button
-          variant="contained"
-          startIcon={saving ? <CircularProgress size={20} /> : <Save />}
-          onClick={handleSaveAll}
-          disabled={saving || modifiedIds.size === 0}
-        >
-          {saving ? 'Saving...' : `Save ${modifiedIds.size > 0 ? `(${modifiedIds.size})` : ''}`}
-        </Button>
-      </Box>
+      {/* Action Buttons - Owner/Admin only */}
+      {isOwnerOrAdmin && (
+        <Box sx={{ 
+          display: 'flex', 
+          gap: isMobile ? 1 : 2, 
+          mb: 2, 
+          justifyContent: isMobile ? 'stretch' : 'flex-end',
+          flexDirection: isMobile ? 'column' : 'row',
+        }}>
+          <Button
+            variant="outlined"
+            startIcon={<Refresh />}
+            onClick={handleResetAll}
+            disabled={saving || modifiedIds.size === 0}
+            fullWidth={isMobile}
+            size={isMobile ? "medium" : "medium"}
+          >
+            {isMobile ? 'Reset All' : 'Reset All to Calculated'}
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={saving ? <CircularProgress size={20} /> : <Save />}
+            onClick={handleSaveAll}
+            disabled={saving || modifiedIds.size === 0}
+            fullWidth={isMobile}
+            size={isMobile ? "medium" : "medium"}
+          >
+            {saving ? 'Saving...' : `Save ${modifiedIds.size > 0 ? `(${modifiedIds.size})` : ''}`}
+          </Button>
+        </Box>
+      )}
 
       {/* Products Table */}
       {isLoading ? (
@@ -515,26 +542,58 @@ const Pricing = () => {
           Error loading products. Please try again.
         </Alert>
       ) : filteredProducts.length === 0 ? (
-        <Card sx={{ p: 4, textAlign: 'center' }}>
-          <AttachMoney sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-          <Typography variant="h6" color="text.secondary">
+        <Card sx={{ p: isMobile ? 3 : 4, textAlign: 'center' }}>
+          <AttachMoney sx={{ fontSize: isMobile ? 48 : 64, color: 'text.secondary', mb: 2 }} />
+          <Typography variant={isMobile ? "subtitle1" : "h6"} color="text.secondary">
             No products found
           </Typography>
         </Card>
       ) : (
         <Card>
-          <TableContainer component={Paper} sx={{ maxHeight: '70vh', overflow: 'auto' }}>
-            <Table stickyHeader>
+          {isMobile && (
+            <Box sx={{ p: 0.75, bgcolor: 'background.default', borderRadius: 1, mb: 1, textAlign: 'center' }}>
+              <Typography variant="caption" color="text.secondary">
+                ← Swipe to see all columns →
+              </Typography>
+            </Box>
+          )}
+          <TableContainer 
+            component={Paper} 
+            sx={{ 
+              maxHeight: isMobile ? '60vh' : '70vh', 
+              overflow: 'auto',
+              '& .MuiTable-root': {
+                minWidth: isMobile ? 800 : 'auto',
+              },
+            }}
+          >
+            <Table stickyHeader size={isMobile ? "small" : "medium"}>
               <TableHead>
                 <TableRow>
-                  <TableCell><strong>Image</strong></TableCell>
-                  <TableCell><strong>Product Name</strong></TableCell>
-                  <TableCell><strong>SKU</strong></TableCell>
-                  <TableCell><strong>Category</strong></TableCell>
-                  <TableCell align="right"><strong>Base Price</strong></TableCell>
-                  <TableCell align="right"><strong>Calculated Price</strong></TableCell>
-                  <TableCell align="right"><strong>Selling Price</strong></TableCell>
-                  <TableCell align="center"><strong>Actions</strong></TableCell>
+                  <TableCell sx={{ minWidth: isMobile ? 60 : 80, px: isMobile ? 1 : 2 }}>
+                    <strong style={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}>Image</strong>
+                  </TableCell>
+                  <TableCell sx={{ minWidth: isMobile ? 120 : 150, px: isMobile ? 1 : 2 }}>
+                    <strong style={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}>Product Name</strong>
+                  </TableCell>
+                  <TableCell sx={{ minWidth: isMobile ? 80 : 100, px: isMobile ? 1 : 2 }}>
+                    <strong style={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}>SKU</strong>
+                  </TableCell>
+                  <TableCell sx={{ minWidth: isMobile ? 100 : 120, px: isMobile ? 1 : 2 }}>
+                    <strong style={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}>Category</strong>
+                  </TableCell>
+                  <TableCell align="right" sx={{ minWidth: isMobile ? 90 : 110, px: isMobile ? 1 : 2 }}>
+                    <strong style={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}>Base Price</strong>
+                  </TableCell>
+                  <TableCell align="right" sx={{ minWidth: isMobile ? 110 : 130, px: isMobile ? 1 : 2 }}>
+                    <strong style={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}>Calculated</strong>
+                  </TableCell>
+                  <TableCell align="right" sx={{ minWidth: isMobile ? 140 : 160, px: isMobile ? 1 : 2 }}>
+                    <strong style={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}>Selling Price</strong>
+                  </TableCell>
+                  <TableCell align="center" sx={{ minWidth: isMobile ? 100 : 120, px: isMobile ? 1 : 2 }}>
+                    <strong style={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}>Actions</strong>
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -561,13 +620,13 @@ const Pricing = () => {
                         },
                       }}
                     >
-                      <TableCell>
+                      <TableCell sx={{ px: isMobile ? 1 : 2 }}>
                         {imageUrl ? (
                           <Avatar 
                             src={imageUrl} 
                             sx={{ 
-                              width: 40, 
-                              height: 40,
+                              width: isMobile ? 32 : 40, 
+                              height: isMobile ? 32 : 40,
                               cursor: 'pointer',
                               '&:hover': {
                                 opacity: 0.8,
@@ -583,37 +642,41 @@ const Pricing = () => {
                             }}
                           />
                         ) : (
-                          <Avatar sx={{ bgcolor: 'primary.main', width: 40, height: 40 }}>
-                            <Inventory2 />
+                          <Avatar sx={{ bgcolor: 'primary.main', width: isMobile ? 32 : 40, height: isMobile ? 32 : 40 }}>
+                            <Inventory2 sx={{ fontSize: isMobile ? 18 : 24 }} />
                           </Avatar>
                         )}
                       </TableCell>
-                      <TableCell>
-                        <Typography variant="body1" fontWeight="medium">
+                      <TableCell sx={{ px: isMobile ? 1 : 2 }}>
+                        <Typography variant={isMobile ? "body2" : "body1"} fontWeight="medium" noWrap>
                           {product.name}
                         </Typography>
                       </TableCell>
-                      <TableCell>
-                        <Typography variant="body2" color="text.secondary">
+                      <TableCell sx={{ px: isMobile ? 1 : 2 }}>
+                        <Typography variant={isMobile ? "caption" : "body2"} color="text.secondary" noWrap>
                           {product.sku || 'N/A'}
                         </Typography>
                       </TableCell>
-                      <TableCell>
+                      <TableCell sx={{ px: isMobile ? 1 : 2 }}>
                         {getCategoryName(product) && (
-                          <Chip label={getCategoryName(product)} size="small" />
+                          <Chip 
+                            label={getCategoryName(product)} 
+                            size="small" 
+                            sx={{ fontSize: isMobile ? '0.65rem' : 'inherit' }}
+                          />
                         )}
                       </TableCell>
-                      <TableCell align="right">
-                        <Typography variant="body1">
+                      <TableCell align="right" sx={{ px: isMobile ? 1 : 2 }}>
+                        <Typography variant={isMobile ? "body2" : "body1"}>
                           Br {formatCurrency(basePrice)}
                         </Typography>
                       </TableCell>
-                      <TableCell align="right">
-                        <Typography variant="body2" color="text.secondary">
+                      <TableCell align="right" sx={{ px: isMobile ? 1 : 2 }}>
+                        <Typography variant={isMobile ? "caption" : "body2"} color="text.secondary">
                           Br {formatCurrency(calculatedPrice)}
                         </Typography>
                       </TableCell>
-                      <TableCell align="right">
+                      <TableCell align="right" sx={{ px: isMobile ? 1 : 2 }}>
                         {isEditing ? (
                           <TextField
                             size="small"
@@ -624,7 +687,7 @@ const Pricing = () => {
                             InputProps={{
                               startAdornment: <InputAdornment position="start">Br</InputAdornment>,
                             }}
-                            sx={{ width: 120 }}
+                            sx={{ width: isMobile ? 100 : 120 }}
                             autoFocus
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
@@ -636,11 +699,12 @@ const Pricing = () => {
                           />
                         ) : (
                           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.5 }}>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                               <Typography
-                                variant="body1"
+                                variant={isMobile ? "body2" : "body1"}
                                 fontWeight={isOverride ? 'bold' : 'medium'}
                                 color={isOverride ? 'primary.main' : 'text.primary'}
+                                sx={{ fontSize: isMobile ? '0.75rem' : 'inherit' }}
                               >
                                 Br {formatCurrency(currentPrice)}
                               </Typography>
@@ -649,35 +713,39 @@ const Pricing = () => {
                                   label="Override"
                                   size="small"
                                   color="warning"
-                                  sx={{ height: 20, fontSize: '0.7rem' }}
+                                  sx={{ height: isMobile ? 18 : 20, fontSize: isMobile ? '0.6rem' : '0.7rem' }}
                                 />
                               )}
                             </Box>
-                            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
-                              Margin: Br {formatCurrency(margin)} | Tax: Br {formatCurrency(tax)} | Overhead: Br {formatCurrency(overhead)}
-                            </Typography>
+                            {!isMobile && (
+                              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.7rem' }}>
+                                Margin: Br {formatCurrency(margin)} | Tax: Br {formatCurrency(tax)} | Overhead: Br {formatCurrency(overhead)}
+                              </Typography>
+                            )}
                           </Box>
                         )}
                       </TableCell>
-                      <TableCell align="center">
+                      <TableCell align="center" sx={{ px: isMobile ? 0.5 : 2 }}>
                         {isEditing ? (
                           <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
                             <Tooltip title="Save">
                               <IconButton
-                                size="small"
+                                size={isMobile ? "small" : "small"}
                                 color="primary"
                                 onClick={() => handleEditSave(product)}
+                                sx={{ padding: isMobile ? 0.5 : 1 }}
                               >
-                                <Check fontSize="small" />
+                                <Check fontSize={isMobile ? "small" : "small"} />
                               </IconButton>
                             </Tooltip>
                             <Tooltip title="Cancel">
                               <IconButton
-                                size="small"
+                                size={isMobile ? "small" : "small"}
                                 color="error"
                                 onClick={handleEditCancel}
+                                sx={{ padding: isMobile ? 0.5 : 1 }}
                               >
-                                <Close fontSize="small" />
+                                <Close fontSize={isMobile ? "small" : "small"} />
                               </IconButton>
                             </Tooltip>
                           </Box>
@@ -685,21 +753,23 @@ const Pricing = () => {
                           <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center' }}>
                             <Tooltip title="Edit Price">
                               <IconButton
-                                size="small"
+                                size={isMobile ? "small" : "small"}
                                 color="primary"
                                 onClick={() => handleEditStart(product)}
+                                sx={{ padding: isMobile ? 0.5 : 1 }}
                               >
-                                <Edit fontSize="small" />
+                                <Edit fontSize={isMobile ? "small" : "small"} />
                               </IconButton>
                             </Tooltip>
                             {isOverride && (
                               <Tooltip title="Reset to Calculated">
                                 <IconButton
-                                  size="small"
+                                  size={isMobile ? "small" : "small"}
                                   color="default"
                                   onClick={() => handleResetToCalculated(product)}
+                                  sx={{ padding: isMobile ? 0.5 : 1 }}
                                 >
-                                  <Refresh fontSize="small" />
+                                  <Refresh fontSize={isMobile ? "small" : "small"} />
                                 </IconButton>
                               </Tooltip>
                             )}
@@ -717,29 +787,29 @@ const Pricing = () => {
 
       {/* Summary Info */}
       {filteredProducts.length > 0 && (
-        <Card sx={{ mt: 3, p: 2 }}>
-          <Grid container spacing={2}>
-            <Grid item xs={12} md={4}>
-              <Typography variant="body2" color="text.secondary">
+        <Card sx={{ mt: 3, p: isMobile ? 1.5 : 2 }}>
+          <Grid container spacing={isMobile ? 1.5 : 2}>
+            <Grid item xs={12} sm={4}>
+              <Typography variant={isMobile ? "caption" : "body2"} color="text.secondary">
                 Total Products
               </Typography>
-              <Typography variant="h6" fontWeight="bold">
+              <Typography variant={isMobile ? "h6" : "h6"} fontWeight="bold">
                 {filteredProducts.length}
               </Typography>
             </Grid>
-            <Grid item xs={12} md={4}>
-              <Typography variant="body2" color="text.secondary">
+            <Grid item xs={12} sm={4}>
+              <Typography variant={isMobile ? "caption" : "body2"} color="text.secondary">
                 Modified Prices
               </Typography>
-              <Typography variant="h6" fontWeight="bold" color="warning.main">
+              <Typography variant={isMobile ? "h6" : "h6"} fontWeight="bold" color="warning.main">
                 {modifiedIds.size}
               </Typography>
             </Grid>
-            <Grid item xs={12} md={4}>
-              <Typography variant="body2" color="text.secondary">
+            <Grid item xs={12} sm={4}>
+              <Typography variant={isMobile ? "caption" : "body2"} color="text.secondary">
                 Calculation Formula
               </Typography>
-              <Typography variant="body2" fontWeight="medium">
+              <Typography variant={isMobile ? "body2" : "body2"} fontWeight="medium">
                 Base Price × 1.35
               </Typography>
             </Grid>

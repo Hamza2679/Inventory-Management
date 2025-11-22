@@ -1,25 +1,26 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
+import { ArrowForward, Email, Inventory2, Lock, Visibility, VisibilityOff } from '@mui/icons-material';
 import {
-  Box,
-  Card,
-  TextField,
-  Button,
-  Typography,
-  IconButton,
-  InputAdornment,
   Alert,
+  Box,
+  Button,
+  Card,
   Container,
   Fade,
+  IconButton,
+  InputAdornment,
+  TextField,
+  Typography,
   Zoom,
 } from '@mui/material';
-import { Email, Lock, Visibility, VisibilityOff, Inventory2, ArrowForward } from '@mui/icons-material';
-import { loginUser, clearError } from '../store/slices/authSlice';
+import React, { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { clearError, loginUser } from '../store/slices/authSlice';
 
 const Login = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isLoading, error, isAuthenticated } = useSelector((state) => state.auth);
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
@@ -27,6 +28,7 @@ const Login = () => {
     password: '',
   });
   const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -34,7 +36,13 @@ const Login = () => {
     if (isAuthenticated) {
       navigate('/dashboard', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+    // Check for success message from password reset
+    if (location.state?.message) {
+      setSuccessMessage(location.state.message);
+      // Clear the state to prevent showing message on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [isAuthenticated, navigate, location]);
 
   useEffect(() => {
     return () => {
@@ -227,6 +235,23 @@ const Login = () => {
                   </Box>
                 </Fade>
 
+                {successMessage && (
+                  <Fade in={!!successMessage}>
+                    <Alert 
+                      severity="success" 
+                      sx={{ 
+                        width: '100%',
+                        borderRadius: 2,
+                        boxShadow: '0 4px 12px rgba(46, 125, 50, 0.2)',
+                        mb: 2,
+                      }}
+                      onClose={() => setSuccessMessage('')}
+                    >
+                      {successMessage}
+                    </Alert>
+                  </Fade>
+                )}
+
                 {(error || errorMessage) && (
                   <Fade in={!!(error || errorMessage)}>
                     <Alert 
@@ -345,31 +370,55 @@ const Login = () => {
                   </Fade>
 
                   <Fade in={mounted} timeout={1600} style={{ transitionDelay: '1000ms' }}>
-                    <Button
-                      type="submit"
-                      fullWidth
-                      variant="contained"
-                      size="large"
-                      disabled={isLoading}
-                      endIcon={!isLoading && <ArrowForward />}
-                      sx={{ 
-                        mb: 2, 
-                        height: 56,
-                        background: 'linear-gradient(135deg, #0cc7e8 0%, #0891b2 100%)',
-                        boxShadow: '0 4px 15px rgba(12, 199, 232, 0.4)',
-                        '&:hover': {
-                          background: 'linear-gradient(135deg, #0891b2 0%, #0cc7e8 100%)',
-                          boxShadow: '0 6px 20px rgba(12, 199, 232, 0.6)',
-                          transform: 'translateY(-2px)',
-                        },
-                        '&:active': {
-                          transform: 'translateY(0)',
-                        },
-                        transition: 'all 0.3s ease',
-                      }}
-                    >
-                      {isLoading ? 'Signing In...' : 'Sign In'}
-                    </Button>
+                    <Box sx={{ mb: 2 }}>
+                      <Button
+                        type="submit"
+                        fullWidth
+                        variant="contained"
+                        size="large"
+                        disabled={isLoading}
+                        endIcon={!isLoading && <ArrowForward />}
+                        sx={{ 
+                          mb: 1.5, 
+                          height: 56,
+                          background: 'linear-gradient(135deg, #0cc7e8 0%, #0891b2 100%)',
+                          boxShadow: '0 4px 15px rgba(12, 199, 232, 0.4)',
+                          '&:hover': {
+                            background: 'linear-gradient(135deg, #0891b2 0%, #0cc7e8 100%)',
+                            boxShadow: '0 6px 20px rgba(12, 199, 232, 0.6)',
+                            transform: 'translateY(-2px)',
+                          },
+                          '&:active': {
+                            transform: 'translateY(0)',
+                          },
+                          transition: 'all 0.3s ease',
+                        }}
+                      >
+                        {isLoading ? 'Signing In...' : 'Sign In'}
+                      </Button>
+                      <Box sx={{ textAlign: 'right' }}>
+                        <Link
+                          to="/forgot-password"
+                          style={{
+                            color: '#0cc7e8',
+                            textDecoration: 'none',
+                            fontSize: '0.875rem',
+                            fontWeight: 500,
+                            transition: 'all 0.2s ease',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.target.style.textDecoration = 'underline';
+                            e.target.style.color = '#0891b2';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.target.style.textDecoration = 'none';
+                            e.target.style.color = '#0cc7e8';
+                          }}
+                        >
+                          Forgot Password?
+                        </Link>
+                      </Box>
+                    </Box>
                   </Fade>
 
                   <Fade in={mounted} timeout={1800} style={{ transitionDelay: '1200ms' }}>
