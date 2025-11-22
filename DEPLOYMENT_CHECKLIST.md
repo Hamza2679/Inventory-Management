@@ -4,7 +4,7 @@
 
 ### Environment Variables
 - [ ] Create `.env.production` file with production API URL
-- [ ] Set `VITE_API_URL=https://instant-berte-soflight-3b309968.koyeb.app/api`
+- [ ] Set `VITE_API_URL=https://inventory-management-backend-h29u.onrender.com/api`
 - [ ] Verify `.env` files are in `.gitignore`
 - [ ] Configure environment variables in deployment platform (Vercel, Netlify, etc.)
 
@@ -29,7 +29,7 @@
 
 ### Environment Variables (Set in Platform)
 ```
-VITE_API_URL=https://instant-berte-soflight-3b309968.koyeb.app/api
+VITE_API_URL=https://inventory-management-backend-h29u.onrender.com/api
 NODE_ENV=production
 ```
 

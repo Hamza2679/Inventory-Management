@@ -12,7 +12,7 @@ const getApiUrl = () => {
   
   // Production fallback - always use HTTPS
   if (import.meta.env.PROD) {
-    return 'https://instant-berte-soflight-3b309968.koyeb.app/api';
+    return 'https://inventory-management-backend-h29u.onrender.com/api';
   }
   
   // Development fallback
