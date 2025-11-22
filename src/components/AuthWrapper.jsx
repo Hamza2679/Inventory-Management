@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { checkAuthStatus } from '../store/slices/authSlice';
@@ -9,16 +9,20 @@ const AuthWrapper = ({ children }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { isAuthenticated, isLoading, user } = useSelector((state) => state.auth);
+  const hasCheckedAuth = useRef(false);
 
+  // Only check auth status once on mount
   useEffect(() => {
+    if (!hasCheckedAuth.current) {
+      hasCheckedAuth.current = true;
     dispatch(checkAuthStatus());
+    }
   }, [dispatch]);
 
+  // Navigate to login only after loading is complete and user is not authenticated
   useEffect(() => {
-    if (!isLoading) {
-      if (!isAuthenticated) {
+    if (!isLoading && !isAuthenticated) {
         navigate('/login', { replace: true });
-      }
     }
   }, [isLoading, isAuthenticated, navigate]);
 

@@ -50,13 +50,27 @@ class ApiService {
       async (error) => {
         const originalRequest = error.config;
 
-        // Handle rate limiting (429)
+        // Handle rate limiting (429) - don't retry automatically
         if (error.response?.status === 429) {
-          const retryAfter = error.response.headers['retry-after'];
-          const message = error.response.data?.message || 'Too many requests. Please try again later.';
+          const retryAfter = error.response.headers['retry-after'] || error.response.headers['Retry-After'];
+          const retryAfterSeconds = retryAfter ? parseInt(retryAfter, 10) : null;
+          let message = error.response.data?.message || 'Too many requests. Please try again later.';
+          
+          // Enhance message with retry-after information if available
+          if (retryAfterSeconds) {
+            const minutes = Math.ceil(retryAfterSeconds / 60);
+            if (minutes > 1) {
+              message = `Too many requests. Please try again in ${minutes} minutes.`;
+            } else {
+              message = `Too many requests. Please try again in ${retryAfterSeconds} seconds.`;
+            }
+          }
+          
           const rateLimitError = new Error(message);
           rateLimitError.retryAfter = retryAfter;
+          rateLimitError.retryAfterSeconds = retryAfterSeconds;
           rateLimitError.status = 429;
+          rateLimitError.isRateLimit = true;
           return Promise.reject(rateLimitError);
         }
 
@@ -101,13 +115,27 @@ class ApiService {
   _handleError(error) {
     const isProduction = import.meta.env.PROD;
     
-    // Handle rate limit errors
-    if (error.status === 429 || error.response?.status === 429) {
-      const retryAfter = error.retryAfter || error.response?.headers['retry-after'];
-      const message = error.message || error.response?.data?.message || 'Too many requests. Please try again later.';
+    // Handle rate limit errors - preserve all rate limit information
+    if (error.status === 429 || error.response?.status === 429 || error.isRateLimit) {
+      const retryAfter = error.retryAfter || error.response?.headers['retry-after'] || error.response?.headers['Retry-After'];
+      const retryAfterSeconds = error.retryAfterSeconds || (retryAfter ? parseInt(retryAfter, 10) : null);
+      let message = error.message || error.response?.data?.message || 'Too many requests. Please try again later.';
+      
+      // Enhance message with retry-after information if available
+      if (retryAfterSeconds && !message.includes('try again in')) {
+        const minutes = Math.ceil(retryAfterSeconds / 60);
+        if (minutes > 1) {
+          message = `Too many requests. Please try again in ${minutes} minutes.`;
+        } else {
+          message = `Too many requests. Please try again in ${retryAfterSeconds} seconds.`;
+        }
+      }
+      
       const rateLimitError = new Error(message);
       rateLimitError.retryAfter = retryAfter;
+      rateLimitError.retryAfterSeconds = retryAfterSeconds;
       rateLimitError.status = 429;
+      rateLimitError.isRateLimit = true;
       throw rateLimitError;
     }
     
@@ -627,6 +655,15 @@ class ApiService {
   async createSale(saleData) {
     try {
       const response = await this.axios.post('/sales', saleData);
+      return response.data;
+    } catch (error) {
+      throw this._handleError(error);
+    }
+  }
+
+  async refundSale(saleId, refundData) {
+    try {
+      const response = await this.axios.post(`/sales/${saleId}/refund`, refundData);
       return response.data;
     } catch (error) {
       throw this._handleError(error);

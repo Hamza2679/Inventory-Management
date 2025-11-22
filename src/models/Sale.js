@@ -11,6 +11,16 @@ export class Sale {
     soldBy,
     saleDate,
     createdAt,
+    isRefunded,
+    refundDate,
+    refundReason,
+    refundQuantity,
+    refundedBy,
+    // Ethiopian calendar fields
+    saleDateEthiopian,
+    saleDateEthiopianFormatted,
+    refundDateEthiopian,
+    refundDateEthiopianFormatted,
   }) {
     this.id = id;
     this.productId = productId;
@@ -23,6 +33,16 @@ export class Sale {
     this.soldBy = soldBy;
     this.saleDate = saleDate;
     this.createdAt = createdAt;
+    this.isRefunded = isRefunded || false;
+    this.refundDate = refundDate;
+    this.refundReason = refundReason;
+    this.refundQuantity = refundQuantity;
+    this.refundedBy = refundedBy;
+    // Ethiopian calendar fields
+    this.saleDateEthiopian = saleDateEthiopian;
+    this.saleDateEthiopianFormatted = saleDateEthiopianFormatted;
+    this.refundDateEthiopian = refundDateEthiopian;
+    this.refundDateEthiopianFormatted = refundDateEthiopianFormatted;
   }
 
   static fromJson(json) {
@@ -48,6 +68,16 @@ export class Sale {
       soldBy: json.soldBy || json.sold_by,
       saleDate: json.saleDate ? new Date(json.saleDate) : new Date(json.sale_date),
       createdAt: json.createdAt ? new Date(json.createdAt) : new Date(json.created_at),
+      isRefunded: json.isRefunded || json.is_refunded || false,
+      refundDate: (json.refundDate || json.refund_date) ? new Date(json.refundDate || json.refund_date) : null,
+      refundReason: json.refundReason || json.refund_reason || null,
+      refundQuantity: json.refundQuantity || json.refund_quantity || null,
+      refundedBy: json.refundedBy || json.refunded_by || null,
+      // Ethiopian calendar fields
+      saleDateEthiopian: json.saleDateEthiopian || json.sale_date_ethiopian || null,
+      saleDateEthiopianFormatted: json.saleDateEthiopianFormatted || json.sale_date_ethiopian_formatted || null,
+      refundDateEthiopian: json.refundDateEthiopian || json.refund_date_ethiopian || null,
+      refundDateEthiopianFormatted: json.refundDateEthiopianFormatted || json.refund_date_ethiopian_formatted || null,
     });
   }
 
@@ -64,6 +94,15 @@ export class Sale {
       soldBy: this.soldBy,
       saleDate: this.saleDate.toISOString(),
       createdAt: this.createdAt.toISOString(),
+      isRefunded: this.isRefunded,
+      refundDate: this.refundDate ? this.refundDate.toISOString() : null,
+      refundReason: this.refundReason,
+      refundQuantity: this.refundQuantity,
+      refundedBy: this.refundedBy,
+      saleDateEthiopian: this.saleDateEthiopian,
+      saleDateEthiopianFormatted: this.saleDateEthiopianFormatted,
+      refundDateEthiopian: this.refundDateEthiopian,
+      refundDateEthiopianFormatted: this.refundDateEthiopianFormatted,
     };
   }
 
@@ -79,6 +118,15 @@ export class Sale {
     soldBy = this.soldBy,
     saleDate = this.saleDate,
     createdAt = this.createdAt,
+    isRefunded = this.isRefunded,
+    refundDate = this.refundDate,
+      refundReason = this.refundReason,
+      refundQuantity = this.refundQuantity,
+      refundedBy = this.refundedBy,
+      saleDateEthiopian = this.saleDateEthiopian,
+      saleDateEthiopianFormatted = this.saleDateEthiopianFormatted,
+      refundDateEthiopian = this.refundDateEthiopian,
+      refundDateEthiopianFormatted = this.refundDateEthiopianFormatted,
   }) {
     return new Sale({
       id,
@@ -92,6 +140,15 @@ export class Sale {
       soldBy,
       saleDate,
       createdAt,
+      isRefunded,
+      refundDate,
+      refundReason,
+      refundQuantity,
+      refundedBy,
+      saleDateEthiopian,
+      saleDateEthiopianFormatted,
+      refundDateEthiopian,
+      refundDateEthiopianFormatted,
     });
   }
 }

@@ -1,24 +1,24 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ArrowBack, Clear, Inventory2, Save } from '@mui/icons-material';
 import {
-  Box,
-  Typography,
-  Button,
-  Card,
-  TextField,
-  MenuItem,
-  Grid,
   Alert,
-  CircularProgress,
   Autocomplete,
   Avatar,
+  Box,
+  Button,
+  Card,
+  CircularProgress,
+  Grid,
+  MenuItem,
+  TextField,
+  Typography,
 } from '@mui/material';
-import { ArrowBack, Save, Clear, Inventory2 } from '@mui/icons-material';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
 import ImageModal from '../components/ImageModal';
-import { useCreateSaleMutation } from '../store/api/salesApi';
-import { useGetProductsQuery } from '../store/api/productsApi';
 import apiService from '../services/api';
+import { useGetProductsQuery } from '../store/api/productsApi';
+import { useCreateSaleMutation } from '../store/api/salesApi';
 
 const AddSale = () => {
   const navigate = useNavigate();
@@ -198,8 +198,8 @@ const AddSale = () => {
         product_id: parseInt(formData.product_id),
         quantity: parseInt(formData.quantity),
         sale_price: parseFloat(formData.sale_price),
-        customer_name: formData.customer_name || null,
-        customer_contact: formData.customer_contact || null,
+        customer_name: formData.customer_name?.trim() || null,
+        customer_contact: formData.customer_contact?.trim() || null,
       };
 
       await createSale(saleData).unwrap();
@@ -465,21 +465,23 @@ const AddSale = () => {
             <Grid item xs={12} md={6}>
               <TextField
                 fullWidth
-                label="Customer Name"
+                label="Customer Name (Optional)"
                 name="customer_name"
                 value={formData.customer_name}
                 onChange={handleChange}
+                helperText="Leave blank if customer information is not available"
               />
             </Grid>
 
             <Grid item xs={12} md={6}>
               <TextField
                 fullWidth
-                label="Customer Contact"
+                label="Customer Contact (Optional)"
                 name="customer_contact"
                 value={formData.customer_contact}
                 onChange={handleChange}
                 placeholder="Email or phone number"
+                helperText="Leave blank if customer information is not available"
               />
             </Grid>
 

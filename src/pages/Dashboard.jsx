@@ -40,6 +40,7 @@ import {
 } from 'recharts';
 import DashboardCard from '../components/DashboardCard';
 import DashboardLayout from '../components/DashboardLayout';
+import DateDisplay from '../components/DateDisplay';
 import { useRole } from '../hooks/useRole';
 import apiService from '../services/api';
 
@@ -595,9 +596,35 @@ const Dashboard = () => {
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={salesGraphData.data || []}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" />
+                <XAxis 
+                  dataKey="date_ethiopian_formatted"
+                  tickFormatter={(value) => {
+                    // If Ethiopian formatted date is available, use it
+                    if (value) {
+                      return value.includes('EC') ? value : `${value} EC`;
+                    }
+                    return value || '';
+                  }}
+                />
                 <YAxis />
-                <Tooltip />
+                <Tooltip 
+                  formatter={(value, name) => [value, name]}
+                  labelFormatter={(label, payload) => {
+                    if (!payload || !payload[0]) return label;
+                    const data = payload[0].payload;
+                    // Show Ethiopian date only
+                    if (data.date_ethiopian_formatted) {
+                      return data.date_ethiopian_formatted.includes('EC') 
+                        ? data.date_ethiopian_formatted 
+                        : `${data.date_ethiopian_formatted} EC`;
+                    }
+                    if (data.date_ethiopian) {
+                      return `${data.date_ethiopian} EC`;
+                    }
+                    // Fallback to Gregorian if Ethiopian not available
+                    return label;
+                  }}
+                />
                 <Legend />
                 <Line type="monotone" dataKey="total_sales" stroke="#0CC7E8" strokeWidth={2} name="Total Sales (Br)" />
                 <Line type="monotone" dataKey="total_quantity" stroke="#4caf50" strokeWidth={2} name="Quantity Sold" />
@@ -630,9 +657,33 @@ const Dashboard = () => {
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={stockGraphData.data || []}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" />
+                <XAxis 
+                  dataKey="date_ethiopian_formatted"
+                  tickFormatter={(value) => {
+                    // If Ethiopian formatted date is available, use it
+                    if (value) {
+                      return value.includes('EC') ? value : `${value} EC`;
+                    }
+                    return value || '';
+                  }}
+                />
                 <YAxis />
-                <Tooltip />
+                <Tooltip 
+                  labelFormatter={(label, payload) => {
+                    if (!payload || !payload[0]) return label;
+                    const data = payload[0].payload;
+                    // Show Ethiopian date only
+                    if (data.date_ethiopian_formatted) {
+                      return data.date_ethiopian_formatted.includes('EC') 
+                        ? data.date_ethiopian_formatted 
+                        : `${data.date_ethiopian_formatted} EC`;
+                    }
+                    if (data.date_ethiopian) {
+                      return `${data.date_ethiopian} EC`;
+                    }
+                    return label;
+                  }}
+                />
                 <Legend />
                 <Bar dataKey="total_value" fill="#4caf50" name="Stock Value (Br)" />
                 <Bar dataKey="value_sold" fill="#ff9800" name="Value Sold (Br)" />
@@ -679,7 +730,15 @@ const Dashboard = () => {
                           secondary={
                             <>
                               <Typography variant="body2" component="span">
-                                Qty: {sale.quantity} • {formatDate(sale.date)}
+                                Qty: {sale.quantity} •{' '}
+                                <DateDisplay
+                                  gregorianDate={sale.date}
+                                  ethiopianDate={sale.date_ethiopian}
+                                  ethiopianFormatted={sale.date_ethiopian_formatted}
+                                  format="ethiopian-only"
+                                  variant="body2"
+                                  component="span"
+                                />
                               </Typography>
                               <br />
                               <Typography variant="caption" color="text.secondary">

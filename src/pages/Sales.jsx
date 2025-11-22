@@ -1,34 +1,52 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
+  AddShoppingCart,
+  CheckCircle,
+  DateRange,
+  Search,
+  ShoppingCart,
+  Undo,
+} from '@mui/icons-material';
+import {
+  Alert,
+  Avatar,
   Box,
-  Typography,
   Button,
   Card,
-  TextField,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Grid,
   InputAdornment,
   List,
   ListItem,
   ListItemAvatar,
-  Avatar,
   ListItemText,
-  Chip,
-  Grid,
+  TextField,
+  Typography
 } from '@mui/material';
-import {
-  AddShoppingCart,
-  Search,
-  ShoppingCart,
-  DateRange,
-} from '@mui/icons-material';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
-import { useGetSalesQuery } from '../store/api/salesApi';
-import { format } from 'date-fns';
+import DateDisplay from '../components/DateDisplay';
+import { useGetSalesQuery, useRefundSaleMutation } from '../store/api/salesApi';
 
 const Sales = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState('');
   const { data: salesData, isLoading } = useGetSalesQuery();
+  const [refundSale, { isLoading: isRefunding }] = useRefundSaleMutation();
+  
+  // Refund dialog state
+  const [refundDialogOpen, setRefundDialogOpen] = useState(false);
+  const [selectedSale, setSelectedSale] = useState(null);
+  const [refundFormData, setRefundFormData] = useState({
+    quantity: '',
+    reason: '',
+  });
+  const [refundError, setRefundError] = useState('');
 
   const sales = salesData?.data || [];
 
@@ -38,6 +56,55 @@ const Sales = () => {
       sale.customerName?.toLowerCase().includes(searchTerm.toLowerCase())
     );
   });
+
+  const handleOpenRefundDialog = (sale) => {
+    setSelectedSale(sale);
+    setRefundFormData({
+      quantity: sale.quantity.toString(),
+      reason: '',
+    });
+    setRefundError('');
+    setRefundDialogOpen(true);
+  };
+
+  const handleCloseRefundDialog = () => {
+    setRefundDialogOpen(false);
+    setSelectedSale(null);
+    setRefundFormData({ quantity: '', reason: '' });
+    setRefundError('');
+  };
+
+  const handleRefundSubmit = async () => {
+    setRefundError('');
+    
+    if (!refundFormData.quantity || parseFloat(refundFormData.quantity) <= 0) {
+      setRefundError('Quantity must be greater than 0');
+      return;
+    }
+    
+    if (parseFloat(refundFormData.quantity) > selectedSale.quantity) {
+      setRefundError(`Quantity cannot exceed ${selectedSale.quantity}`);
+      return;
+    }
+    
+    if (!refundFormData.reason || refundFormData.reason.trim() === '') {
+      setRefundError('Please provide a reason for the refund');
+      return;
+    }
+
+    try {
+      await refundSale({
+        saleId: selectedSale.id,
+        refundData: {
+          quantity: parseInt(refundFormData.quantity),
+          reason: refundFormData.reason.trim(),
+        },
+      }).unwrap();
+      handleCloseRefundDialog();
+    } catch (err) {
+      setRefundError(err?.data?.message || err?.message || 'Failed to process refund');
+    }
+  };
 
   return (
     <DashboardLayout>
@@ -105,43 +172,161 @@ const Sales = () => {
             {filteredSales.map((sale) => (
               <ListItem key={sale.id}>
                 <ListItemAvatar>
-                  <Avatar sx={{ bgcolor: 'success.main' }}>
-                    <ShoppingCart />
+                  <Avatar sx={{ bgcolor: sale.isRefunded ? 'error.main' : 'success.main' }}>
+                    {sale.isRefunded ? <Undo /> : <ShoppingCart />}
                   </Avatar>
                 </ListItemAvatar>
                 <ListItemText
                   primary={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                       <Typography variant="subtitle1" fontWeight="bold">
                         {sale.productName}
                       </Typography>
                       <Chip label={`Qty: ${sale.quantity}`} size="small" />
+                      {sale.isRefunded && (
+                        <Chip 
+                          label="Refunded" 
+                          size="small" 
+                          color="error" 
+                          icon={<CheckCircle />}
+                        />
+                      )}
                     </Box>
                   }
                   secondary={
                     <>
                       <Typography variant="body2" color="text.secondary">
-                        Customer: {sale.customerName} • Contact: {sale.customerContact}
+                        Customer: {sale.customerName || 'N/A'} • Contact: {sale.customerContact || 'N/A'}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">
-                        Date: {sale.saleDate ? format(new Date(sale.saleDate), 'MMM dd, yyyy') : 'N/A'} • Sold by: {sale.soldBy}
+                        <DateDisplay
+                          gregorianDate={sale.saleDate}
+                          ethiopianDate={sale.saleDateEthiopian}
+                          ethiopianFormatted={sale.saleDateEthiopianFormatted}
+                          format="ethiopian-only"
+                          variant="body2"
+                          component="span"
+                        />
+                        {' • Sold by: '}{sale.soldBy || sale.employeeName || sale.employee_name || 'N/A'}
                       </Typography>
+                      {sale.isRefunded && (
+                        <Typography variant="body2" color="error.main" sx={{ mt: 0.5 }}>
+                          Refunded: {sale.refundQuantity || sale.quantity} units • {sale.refundReason ? `Reason: ${sale.refundReason}` : ''}
+                          {sale.refundDate && (
+                            <>
+                              {' • '}
+                              <DateDisplay
+                                gregorianDate={sale.refundDate}
+                                ethiopianDate={sale.refundDateEthiopian}
+                                ethiopianFormatted={sale.refundDateEthiopianFormatted}
+                                format="ethiopian-only"
+                                variant="body2"
+                                component="span"
+                              />
+                            </>
+                          )}
+                        </Typography>
+                      )}
                     </>
                   }
                 />
-                <Box sx={{ textAlign: 'right', mr: 2 }}>
-                  <Typography variant="h6" color="success.main" fontWeight="bold">
+                <Box sx={{ textAlign: 'right', mr: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <Box>
+                    <Typography variant="h6" color={sale.isRefunded ? 'error.main' : 'success.main'} fontWeight="bold">
                     Br {sale.totalPrice?.toFixed(2) || '0.00'}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
                     Br {sale.unitPrice?.toFixed(2)} each
                   </Typography>
+                  </Box>
+                  {!sale.isRefunded && (
+                    <Button
+                      variant="outlined"
+                      color="error"
+                      size="small"
+                      startIcon={<Undo />}
+                      onClick={() => handleOpenRefundDialog(sale)}
+                    >
+                      Refund
+                    </Button>
+                  )}
                 </Box>
               </ListItem>
             ))}
           </List>
         </Card>
       )}
+
+      {/* Refund Dialog */}
+      <Dialog open={refundDialogOpen} onClose={handleCloseRefundDialog} maxWidth="sm" fullWidth>
+        <DialogTitle>Process Refund</DialogTitle>
+        <DialogContent>
+          {selectedSale && (
+            <Box sx={{ mt: 2 }}>
+              <Alert severity="info" sx={{ mb: 2 }}>
+                <Typography variant="body2" fontWeight="bold">
+                  Product: {selectedSale.productName}
+                </Typography>
+                <Typography variant="body2">
+                  Original Quantity: {selectedSale.quantity} units
+                </Typography>
+                <Typography variant="body2">
+                  Unit Price: Br {selectedSale.unitPrice?.toFixed(2)}
+                </Typography>
+              </Alert>
+
+              {refundError && (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                  {refundError}
+                </Alert>
+              )}
+
+              <TextField
+                fullWidth
+                label="Refund Quantity"
+                type="number"
+                value={refundFormData.quantity}
+                onChange={(e) => setRefundFormData({ ...refundFormData, quantity: e.target.value })}
+                margin="normal"
+                inputProps={{ min: 1, max: selectedSale.quantity }}
+                helperText={`Maximum: ${selectedSale.quantity} units`}
+              />
+
+              <TextField
+                fullWidth
+                label="Refund Reason"
+                multiline
+                rows={4}
+                value={refundFormData.reason}
+                onChange={(e) => setRefundFormData({ ...refundFormData, reason: e.target.value })}
+                margin="normal"
+                placeholder="Enter the reason for this refund..."
+                required
+              />
+
+              <Alert severity="warning" sx={{ mt: 2 }}>
+                <Typography variant="body2">
+                  This will restore {refundFormData.quantity || 0} units to inventory and mark this sale as refunded.
+                </Typography>
+              </Alert>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseRefundDialog} disabled={isRefunding}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleRefundSubmit}
+            variant="contained"
+            color="error"
+            disabled={isRefunding}
+            startIcon={isRefunding ? <CircularProgress size={16} /> : <Undo />}
+          >
+            {isRefunding ? 'Processing...' : 'Process Refund'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </DashboardLayout>
   );
 };

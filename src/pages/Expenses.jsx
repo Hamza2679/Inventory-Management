@@ -1,40 +1,39 @@
-import React, { useState, useEffect } from 'react';
 import {
+  Add,
+  AttachMoney,
+  Delete,
+  Edit,
+  FilterList,
+  Search
+} from '@mui/icons-material';
+import {
+  Alert,
+  Avatar,
   Box,
-  Typography,
   Button,
   Card,
-  TextField,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Grid,
+  IconButton,
   InputAdornment,
   List,
   ListItem,
   ListItemAvatar,
-  Avatar,
   ListItemText,
-  Chip,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   MenuItem,
-  Alert,
-  CircularProgress,
-  IconButton,
-  Grid,
+  TextField,
+  Typography,
 } from '@mui/material';
-import {
-  Add,
-  Search,
-  AttachMoney,
-  Edit,
-  Delete,
-  DateRange,
-  FilterList,
-} from '@mui/icons-material';
+import React, { useEffect, useState } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
-import apiService from '../services/api';
+import DateDisplay from '../components/DateDisplay';
 import { Expense } from '../models/Expense';
-import { format } from 'date-fns';
+import apiService from '../services/api';
 
 const Expenses = () => {
   const [expenses, setExpenses] = useState([]);
@@ -498,9 +497,14 @@ const Expenses = () => {
                         </Typography>
                       )}
                       <Typography variant="body2" color="text.secondary">
-                        Date: {expense.expense_date 
-                          ? format(new Date(expense.expense_date), 'MMM dd, yyyy')
-                          : 'N/A'}
+                        Date: <DateDisplay
+                          gregorianDate={expense.expense_date}
+                          ethiopianDate={expense.expenseDateEthiopian}
+                          ethiopianFormatted={expense.expenseDateEthiopianFormatted}
+                          format="ethiopian-only"
+                          variant="body2"
+                          component="span"
+                        />
                       </Typography>
                     </>
                   }

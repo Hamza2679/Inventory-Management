@@ -9,6 +9,9 @@ export class Expense {
     created_by,
     createdAt,
     updatedAt,
+    // Ethiopian calendar fields
+    expenseDateEthiopian,
+    expenseDateEthiopianFormatted,
   }) {
     this.id = id;
     this.amount = amount;
@@ -19,6 +22,9 @@ export class Expense {
     this.created_by = created_by;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
+    // Ethiopian calendar fields
+    this.expenseDateEthiopian = expenseDateEthiopian;
+    this.expenseDateEthiopianFormatted = expenseDateEthiopianFormatted;
   }
 
   static fromJson(json) {
@@ -31,7 +37,10 @@ export class Expense {
       expense_date: json.expense_date ? new Date(json.expense_date) : (json.expenseDate ? new Date(json.expenseDate) : new Date()),
       created_by: json.created_by || json.createdBy || null,
       createdAt: json.created_at ? new Date(json.created_at) : (json.createdAt ? new Date(json.createdAt) : new Date()),
-      updatedAt: json.updated_at ? new Date(json.updated_at) : (json.updatedAt ? new Date(json.updatedAt) : new Date()),
+      updatedAt: json.updated_at ? new Date(json.updatedAt) : (json.updatedAt ? new Date(json.updatedAt) : new Date()),
+      // Ethiopian calendar fields
+      expenseDateEthiopian: json.expenseDateEthiopian || json.expense_date_ethiopian || null,
+      expenseDateEthiopianFormatted: json.expenseDateEthiopianFormatted || json.expense_date_ethiopian_formatted || null,
     });
   }
 
@@ -58,6 +67,8 @@ export class Expense {
     created_by = this.created_by,
     createdAt = this.createdAt,
     updatedAt = this.updatedAt,
+      expenseDateEthiopian = this.expenseDateEthiopian,
+      expenseDateEthiopianFormatted = this.expenseDateEthiopianFormatted,
   }) {
     return new Expense({
       id,
@@ -69,6 +80,8 @@ export class Expense {
       created_by,
       createdAt,
       updatedAt,
+      expenseDateEthiopian,
+      expenseDateEthiopianFormatted,
     });
   }
 }

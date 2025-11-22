@@ -30,6 +30,8 @@ const Login = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [mounted, setMounted] = useState(false);
+  const [rateLimitCooldown, setRateLimitCooldown] = useState(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
   useEffect(() => {
     setMounted(true);
@@ -49,6 +51,22 @@ const Login = () => {
       dispatch(clearError());
     };
   }, [dispatch]);
+
+  // Handle rate limit cooldown countdown
+  useEffect(() => {
+    if (rateLimitCooldown && cooldownSeconds > 0) {
+      const timer = setInterval(() => {
+        setCooldownSeconds((prev) => {
+          if (prev <= 1) {
+            setRateLimitCooldown(null);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+  }, [rateLimitCooldown, cooldownSeconds]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -82,7 +100,26 @@ const Login = () => {
         password: formData.password 
       })).unwrap();
     } catch (err) {
-      setErrorMessage(err || 'Login failed. Please check your credentials.');
+      // Handle error - err can be a string or an object with error details
+      const errorObj = typeof err === 'string' ? { message: err } : err;
+      const errorMessage = errorObj?.message || 'Login failed. Please check your credentials.';
+      const isRateLimit = errorMessage.toLowerCase().includes('too many') || 
+                         errorMessage.toLowerCase().includes('rate limit') ||
+                         errorObj?.isRateLimit || 
+                         errorObj?.status === 429;
+      
+      if (isRateLimit) {
+        // Try to extract retry-after information
+        const retryAfterSeconds = errorObj?.retryAfterSeconds || 
+          (errorObj?.retryAfter ? parseInt(errorObj.retryAfter, 10) : null) ||
+          60; // Default to 60 seconds if not provided
+        
+        setRateLimitCooldown(new Date(Date.now() + retryAfterSeconds * 1000));
+        setCooldownSeconds(retryAfterSeconds);
+        setErrorMessage(errorMessage || 'Too many login attempts. Please wait before trying again.');
+      } else {
+        setErrorMessage(errorMessage);
+      }
     }
   };
 
@@ -262,7 +299,16 @@ const Login = () => {
                         boxShadow: '0 4px 12px rgba(211, 47, 47, 0.2)',
                       }}
                     >
-                      {errorMessage || error}
+                      <Box>
+                        <Typography variant="body2">
+                          {errorMessage || error}
+                        </Typography>
+                        {cooldownSeconds > 0 && (
+                          <Typography variant="body2" sx={{ mt: 1, fontWeight: 'bold' }}>
+                            Please wait {cooldownSeconds} second{cooldownSeconds !== 1 ? 's' : ''} before trying again.
+                          </Typography>
+                        )}
+                      </Box>
                     </Alert>
                   </Fade>
                 )}
@@ -376,8 +422,8 @@ const Login = () => {
                         fullWidth
                         variant="contained"
                         size="large"
-                        disabled={isLoading}
-                        endIcon={!isLoading && <ArrowForward />}
+                        disabled={isLoading || cooldownSeconds > 0}
+                        endIcon={!isLoading && cooldownSeconds === 0 && <ArrowForward />}
                         sx={{ 
                           mb: 1.5, 
                           height: 56,
@@ -394,7 +440,7 @@ const Login = () => {
                           transition: 'all 0.3s ease',
                         }}
                       >
-                        {isLoading ? 'Signing In...' : 'Sign In'}
+                        {isLoading ? 'Signing In...' : cooldownSeconds > 0 ? `Please wait ${cooldownSeconds}s...` : 'Sign In'}
                       </Button>
                       <Box sx={{ textAlign: 'right' }}>
                         <Link

@@ -1,6 +1,6 @@
 import {
   Add,
-  Analytics,
+  Assessment,
   AttachMoney,
   Category,
   DarkMode,
@@ -21,6 +21,7 @@ import {
   Warehouse,
   Warning,
 } from '@mui/icons-material';
+import InventoryIcon from './InventoryIcon';
 import {
   AppBar,
   Avatar,
@@ -118,7 +119,7 @@ const DashboardLayout = ({ children }) => {
     // Users - Owner/Admin only
     ...(isOwnerOrAdmin ? [{ label: 'Users', icon: People, path: '/users' }] : []),
     // Reports - Owner/Admin only
-    ...(isOwnerOrAdmin ? [{ label: 'Reports', icon: Analytics, path: '/reports' }] : []),
+    ...(isOwnerOrAdmin ? [{ label: 'Reports', icon: Assessment, path: '/reports' }] : []),
     { label: 'Profile', icon: Person, path: '/profile' },
   ];
 
@@ -199,7 +200,7 @@ const DashboardLayout = ({ children }) => {
             color: 'white',
           }}
         >
-          <Inventory2 />
+          <InventoryIcon />
           <Typography variant="h6" noWrap component="div" fontWeight="bold">
             Inventory
           </Typography>
@@ -369,7 +370,7 @@ const DashboardLayout = ({ children }) => {
               onClick={handleDrawerToggle}
               sx={{ mr: 2 }}
             >
-              <Inventory2 />
+              <InventoryIcon />
             </IconButton>
           )}
           <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>

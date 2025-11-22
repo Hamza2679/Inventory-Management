@@ -86,6 +86,7 @@ export const AppConstants = {
   PRODUCT_UPDATED: 'Product updated successfully!',
   PRODUCT_DELETED: 'Product deleted successfully!',
   SALE_CREATED: 'Sale recorded successfully!',
+  SALE_REFUNDED: 'Sale refunded successfully!',
   PROFILE_UPDATED: 'Profile updated successfully!',
 };
 

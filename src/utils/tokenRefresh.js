@@ -2,6 +2,8 @@ import { AppConstants } from './constants';
 
 let isRefreshing = false;
 let failedQueue = [];
+let lastRefreshAttempt = 0;
+const MIN_REFRESH_INTERVAL = 5000; // Minimum 5 seconds between refresh attempts
 
 const processQueue = (error, token = null) => {
   failedQueue.forEach(prom => {
@@ -40,11 +42,38 @@ export function setTokens(accessToken, refreshToken) {
  * @returns {Promise<string>} New access token
  */
 export async function refreshAccessToken() {
+  // Prevent rapid refresh attempts
+  const now = Date.now();
+  const timeSinceLastAttempt = now - lastRefreshAttempt;
+  
+  if (timeSinceLastAttempt < MIN_REFRESH_INTERVAL && lastRefreshAttempt > 0) {
+    // If we tried too recently, wait a bit before allowing another attempt
+    const waitTime = MIN_REFRESH_INTERVAL - timeSinceLastAttempt;
+    await new Promise(resolve => setTimeout(resolve, waitTime));
+  }
+  
+  // If already refreshing, wait for the existing refresh to complete
+  if (isRefreshing) {
+    // Wait for the refresh to complete by polling
+    const maxWait = 10000; // Max 10 seconds
+    const startTime = Date.now();
+    while (isRefreshing && (Date.now() - startTime) < maxWait) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    // If still refreshing after max wait, proceed with new attempt
+    if (isRefreshing) {
+      isRefreshing = false; // Reset if stuck
+    }
+  }
+  
   const refreshToken = localStorage.getItem(AppConstants.REFRESH_TOKEN_KEY);
   
   if (!refreshToken) {
     throw new Error('No refresh token available');
   }
+
+  lastRefreshAttempt = Date.now();
+  isRefreshing = true;
 
   try {
     const response = await fetch(`${AppConstants.BASE_URL}/auth/refresh`, {
@@ -54,13 +83,29 @@ export async function refreshAccessToken() {
     });
 
     if (!response.ok) {
+      // Check for rate limiting
+      if (response.status === 429) {
+        const retryAfter = response.headers.get('retry-after') || response.headers.get('Retry-After');
+        const error = new Error('Token refresh rate limited');
+        error.status = 429;
+        error.retryAfter = retryAfter;
+        throw error;
+      }
       throw new Error('Token refresh failed');
     }
 
     const { accessToken } = await response.json();
     localStorage.setItem(AppConstants.ACCESS_TOKEN_KEY, accessToken);
+    isRefreshing = false;
     return accessToken;
   } catch (error) {
+    isRefreshing = false;
+    
+    // Don't logout on rate limit errors - let the request fail gracefully
+    if (error.status === 429) {
+      throw error;
+    }
+    
     // Refresh failed - logout user
     localStorage.removeItem(AppConstants.ACCESS_TOKEN_KEY);
     localStorage.removeItem(AppConstants.REFRESH_TOKEN_KEY);

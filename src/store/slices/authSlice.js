@@ -2,6 +2,10 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import apiService from '../../services/api';
 import { User } from '../../models/User';
 
+// Request deduplication for auth checks
+let authCheckPromise = null;
+let isCheckingAuth = false;
+
 // Async thunks
 export const loginUser = createAsyncThunk(
   'auth/login',
@@ -11,7 +15,16 @@ export const loginUser = createAsyncThunk(
       const user = User.fromJson(response.user || response);
       return { user, token: response.token };
     } catch (error) {
-      return rejectWithValue(error.message);
+      // Preserve rate limit information if present
+      const errorMessage = error.message || 'Login failed';
+      const errorPayload = {
+        message: errorMessage,
+        isRateLimit: error.isRateLimit || error.status === 429,
+        status: error.status,
+        retryAfter: error.retryAfter,
+        retryAfterSeconds: error.retryAfterSeconds,
+      };
+      return rejectWithValue(errorPayload);
     }
   }
 );
@@ -19,6 +32,18 @@ export const loginUser = createAsyncThunk(
 export const checkAuthStatus = createAsyncThunk(
   'auth/checkStatus',
   async (_, { rejectWithValue }) => {
+    // If a check is already in progress, return the existing promise
+    if (isCheckingAuth && authCheckPromise) {
+      try {
+        return await authCheckPromise;
+      } catch (error) {
+        return rejectWithValue(null);
+      }
+    }
+
+    // Mark as checking and create new promise
+    isCheckingAuth = true;
+    authCheckPromise = (async () => {
     try {
       if (!apiService.isAuthenticated()) {
         return null;
@@ -38,6 +63,17 @@ export const checkAuthStatus = createAsyncThunk(
         apiService.logout();
       }
       // Always resolve (don't reject) so app doesn't hang
+        throw null;
+      } finally {
+        // Clear the promise after completion
+        isCheckingAuth = false;
+        authCheckPromise = null;
+      }
+    })();
+
+    try {
+      return await authCheckPromise;
+    } catch (error) {
       return rejectWithValue(null);
     }
   }
