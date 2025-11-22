@@ -25,6 +25,8 @@ import {
   checkPasswordRequirements,
 } from '../utils/passwordValidator';
 
+const SPECIAL_CHARS_TEXT = "One special character (!@#$%^&*()_+-=[]{};':\"|,.<>?)";
+
 const PasswordInput = ({
   value,
   onChange,
@@ -204,7 +206,7 @@ const PasswordInput = ({
                 )}
               </ListItemIcon>
               <ListItemText
-                primary={`One special character (!@#$%^&*()_+-=[]{};':"|,.<>?)`}
+                primary={SPECIAL_CHARS_TEXT}
                 primaryTypographyProps={{
                   variant: 'caption',
                   color: requirements.special ? 'text.secondary' : 'error',
