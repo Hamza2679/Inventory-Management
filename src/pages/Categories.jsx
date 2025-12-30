@@ -118,6 +118,14 @@ const Categories = () => {
   const [selectedBrandImage, setSelectedBrandImage] = useState(null);
   const [selectedBrandImageName, setSelectedBrandImageName] = useState(null);
 
+  // Loading states for async operations
+  const [categorySubmitting, setCategorySubmitting] = useState(false);
+  const [brandSubmitting, setBrandSubmitting] = useState(false);
+  const [productSubmitting, setProductSubmitting] = useState(false);
+  const [deletingCategoryId, setDeletingCategoryId] = useState(null);
+  const [deletingBrandId, setDeletingBrandId] = useState(null);
+  const [deletingProductId, setDeletingProductId] = useState(null);
+
   // Load data
   useEffect(() => {
     loadData();
@@ -196,7 +204,7 @@ const Categories = () => {
     try {
       const brand = brands.find(b => b.id === brandId);
       if (brand) {
-        const productsData = await apiService.getProducts(brand.category_id, brandId);
+        const productsData = await apiService.getProducts({ category_id: brand.category_id, brand_id: brandId });
         setProducts(productsData);
       }
     } catch (err) {
@@ -263,19 +271,48 @@ const Categories = () => {
     return pathNames.length > 0 ? pathNames : [category.name];
   };
 
+  const getCategoryPathWithIds = (category) => {
+    if (!category) return [{ name: 'Unknown', id: null }];
+    
+    // If category has a path, parse it to get all parent categories
+    if (category.path) {
+      const pathIds = category.path.split('/').filter(id => id).map(id => parseInt(id));
+      const pathCategories = [];
+      const currentCategoryId = normalizeId(category.id);
+      
+      pathIds.forEach(id => {
+        const cat = flatCategories.find(c => normalizeId(c.id) === id);
+        if (cat) {
+          pathCategories.push({ name: cat.name, id: cat.id });
+        }
+      });
+      
+      // Only include the current category if it's not already in the path
+      const isCurrentCategoryInPath = pathIds.some(id => normalizeId(id) === currentCategoryId);
+      if (!isCurrentCategoryInPath) {
+        pathCategories.push({ name: category.name, id: category.id });
+      }
+      
+      return pathCategories.length > 0 ? pathCategories : [{ name: category.name, id: category.id }];
+    }
+    
+    // If no path, just return the category itself
+    return [{ name: category.name, id: category.id }];
+  };
+
   // Navigation handlers
   const handleCategoryClick = (category) => {
     const children = getChildren(category.id);
     const categoryBrands = getBrandsForCategory(category.id);
     
-    // Build breadcrumbs from path
-    const pathNames = getCategoryPath(category);
+    // Build breadcrumbs from path with IDs for all categories
+    const pathCategories = getCategoryPathWithIds(category);
     const breadcrumbs = [
       { type: 'categories', label: 'Categories' },
-      ...pathNames.map((name, index) => ({
+      ...pathCategories.map((pathCat) => ({
         type: 'category',
-        label: name,
-        id: index === pathNames.length - 1 ? category.id : null, // Only last item has ID
+        label: pathCat.name,
+        id: pathCat.id, // All categories now have IDs
       })),
     ];
     
@@ -295,13 +332,14 @@ const Categories = () => {
       return;
     }
     
-    const pathNames = getCategoryPath(brandCategory);
+    // Build breadcrumbs from path with IDs for all categories
+    const pathCategories = getCategoryPathWithIds(brandCategory);
     const breadcrumbs = [
       { type: 'categories', label: 'Categories' },
-      ...pathNames.map((name, index) => ({
+      ...pathCategories.map((pathCat) => ({
         type: 'category',
-        label: name,
-        id: index === pathNames.length - 1 ? brandCategory.id : null,
+        label: pathCat.name,
+        id: pathCat.id, // All categories now have IDs
       })),
       { type: 'brand', label: brand.name, id: brand.id },
     ];
@@ -326,9 +364,38 @@ const Categories = () => {
 
     if (targetBreadcrumb.type === 'categories') {
       handleNavigateToCategories();
-    } else if (targetBreadcrumb.type === 'category' && targetBreadcrumb.id) {
-      const category = flatCategories.find(c => normalizeId(c.id) === normalizeId(targetBreadcrumb.id));
-      if (category) handleCategoryClick(category);
+    } else if (targetBreadcrumb.type === 'category') {
+      // Handle category breadcrumb - try to find by ID first, fallback to finding by name if ID is missing
+      if (targetBreadcrumb.id) {
+        const category = flatCategories.find(c => normalizeId(c.id) === normalizeId(targetBreadcrumb.id));
+        if (category) {
+          handleCategoryClick(category);
+        } else {
+          // Category not found by ID, try to navigate to categories view as fallback
+          handleNavigateToCategories();
+        }
+      } else {
+        // No ID available, try to find category by name (fallback for edge cases)
+        const category = flatCategories.find(c => c.name === targetBreadcrumb.label);
+        if (category) {
+          handleCategoryClick(category);
+        } else {
+          // Can't find category, navigate to categories view
+          handleNavigateToCategories();
+        }
+      }
+    } else if (targetBreadcrumb.type === 'brand' && targetBreadcrumb.id) {
+      // Handle brand breadcrumb - navigate directly to brand view
+      const brand = brands.find(b => normalizeId(b.id) === normalizeId(targetBreadcrumb.id));
+      if (brand) {
+        handleBrandClick(brand);
+      } else {
+        // Brand not found, navigate to categories view
+        handleNavigateToCategories();
+      }
+    } else {
+      // Unknown breadcrumb type or missing data, navigate to categories view
+      handleNavigateToCategories();
     }
   };
 
@@ -341,8 +408,20 @@ const Categories = () => {
       const category = flatCategories.find(c => normalizeId(c.id) === normalizeId(targetBreadcrumb.id));
       if (category) handleCategoryClick(category);
     } else if (targetBreadcrumb.type === 'brand' && targetBreadcrumb.id) {
+      // Handle brand breadcrumb - navigate to the brand's parent category
       const brand = brands.find(b => normalizeId(b.id) === normalizeId(targetBreadcrumb.id));
-      if (brand) handleBrandClick(brand);
+      if (brand) {
+        const brandCategory = flatCategories.find(c => normalizeId(c.id) === normalizeId(brand.category_id));
+        if (brandCategory) {
+          handleCategoryClick(brandCategory);
+        } else {
+          // Category not found, navigate to categories view
+          handleNavigateToCategories();
+        }
+      } else {
+        // Brand not found, navigate to categories view
+        handleNavigateToCategories();
+      }
     }
   };
 
@@ -430,6 +509,7 @@ const Categories = () => {
       return;
     }
 
+    setCategorySubmitting(true);
     try {
       const categoryData = {
         name: categoryFormData.name.trim(),
@@ -455,6 +535,8 @@ const Categories = () => {
       if (import.meta.env.DEV) {
         console.error('Category save error:', err);
       }
+    } finally {
+      setCategorySubmitting(false);
     }
   };
 
@@ -479,6 +561,7 @@ const Categories = () => {
       }
     }
 
+    setDeletingCategoryId(category.id);
     try {
       const cascade = hasChildren;
       await apiService.deleteCategory(category.id, cascade);
@@ -490,6 +573,8 @@ const Categories = () => {
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setError(err?.message || 'Failed to delete category');
+    } finally {
+      setDeletingCategoryId(null);
     }
   };
 
@@ -571,6 +656,7 @@ const Categories = () => {
       return;
     }
 
+    setBrandSubmitting(true);
     try {
       const brandData = {
         name: brandFormData.name.trim(),
@@ -596,6 +682,8 @@ const Categories = () => {
       if (import.meta.env.DEV) {
         console.error('Brand save error:', err);
       }
+    } finally {
+      setBrandSubmitting(false);
     }
   };
 
@@ -604,6 +692,7 @@ const Categories = () => {
       return;
     }
 
+    setDeletingBrandId(brand.id);
     try {
       await apiService.deleteBrand(brand.id);
       setSuccess('Brand deleted successfully');
@@ -614,6 +703,8 @@ const Categories = () => {
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setError(err?.message || 'Failed to delete brand');
+    } finally {
+      setDeletingBrandId(null);
     }
   };
 
@@ -702,6 +793,7 @@ const Categories = () => {
       return;
     }
 
+    setProductSubmitting(true);
     try {
       const productData = {
         name: productFormData.name.trim(),
@@ -746,6 +838,8 @@ const Categories = () => {
       if (import.meta.env.DEV) {
         console.error('Product save error:', err);
       }
+    } finally {
+      setProductSubmitting(false);
     }
   };
 
@@ -754,6 +848,7 @@ const Categories = () => {
       return;
     }
 
+    setDeletingProductId(product.id);
     try {
       await apiService.deleteProduct(product.id);
       setSuccess('Product deleted successfully');
@@ -765,6 +860,8 @@ const Categories = () => {
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setError(err?.message || 'Failed to delete product');
+    } finally {
+      setDeletingProductId(null);
     }
   };
 
@@ -989,8 +1086,9 @@ const Categories = () => {
                           e.stopPropagation();
                           handleDeleteCategory(category);
                         }}
+                        disabled={deletingCategoryId === category.id}
                       >
-                        <Delete fontSize="small" />
+                        {deletingCategoryId === category.id ? <CircularProgress size={16} /> : <Delete fontSize="small" />}
                       </IconButton>
                     </Box>
                   </Card>
@@ -1088,8 +1186,9 @@ const Categories = () => {
               color="error"
               onClick={() => handleDeleteCategory(category)}
               size={isMobile ? "medium" : "large"}
+              disabled={deletingCategoryId === category.id}
             >
-              <Delete />
+              {deletingCategoryId === category.id ? <CircularProgress size={20} /> : <Delete />}
             </IconButton>
           </Box>
         </Box>
@@ -1211,8 +1310,9 @@ const Categories = () => {
                             e.stopPropagation();
                             handleDeleteCategory(child);
                           }}
+                          disabled={deletingCategoryId === child.id}
                         >
-                          <Delete fontSize="small" />
+                          {deletingCategoryId === child.id ? <CircularProgress size={16} /> : <Delete fontSize="small" />}
                         </IconButton>
                       </Box>
                     </Card>
@@ -1322,8 +1422,9 @@ const Categories = () => {
                             e.stopPropagation();
                             handleDeleteBrand(brand);
                           }}
+                          disabled={deletingBrandId === brand.id}
                         >
-                          <Delete fontSize="small" />
+                          {deletingBrandId === brand.id ? <CircularProgress size={16} /> : <Delete fontSize="small" />}
                         </IconButton>
                       </Box>
                     </Card>
@@ -1439,8 +1540,9 @@ const Categories = () => {
                         size="small"
                         color="error"
                         onClick={() => handleDeleteProduct(product)}
+                        disabled={deletingProductId === product.id}
                       >
-                        <Delete fontSize="small" />
+                        {deletingProductId === product.id ? <CircularProgress size={16} /> : <Delete fontSize="small" />}
                       </IconButton>
                     </Box>
                   </Card>
@@ -1516,8 +1618,9 @@ const Categories = () => {
               color="error"
               onClick={() => handleDeleteBrand(brand)}
               size={isMobile ? "medium" : "large"}
+              disabled={deletingBrandId === brand.id}
             >
-              <Delete />
+              {deletingBrandId === brand.id ? <CircularProgress size={20} /> : <Delete />}
             </IconButton>
           </Box>
         </Box>
@@ -1613,8 +1716,9 @@ const Categories = () => {
                         size="small"
                         color="error"
                         onClick={() => handleDeleteProduct(product)}
+                        disabled={deletingProductId === product.id}
                       >
-                        <Delete fontSize="small" />
+                        {deletingProductId === product.id ? <CircularProgress size={16} /> : <Delete fontSize="small" />}
                       </IconButton>
                     </Box>
                   </Card>
@@ -1857,8 +1961,10 @@ const Categories = () => {
             variant="contained"
             fullWidth={isMobile}
             size={isMobile ? "medium" : "medium"}
+            disabled={categorySubmitting}
+            startIcon={categorySubmitting ? <CircularProgress size={20} color="inherit" /> : null}
           >
-            {categoryDialogMode === 'add' ? 'Create' : 'Update'}
+            {categorySubmitting ? (categoryDialogMode === 'add' ? 'Creating...' : 'Updating...') : (categoryDialogMode === 'add' ? 'Create' : 'Update')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1963,8 +2069,10 @@ const Categories = () => {
             variant="contained"
             fullWidth={isMobile}
             size={isMobile ? "medium" : "medium"}
+            disabled={brandSubmitting}
+            startIcon={brandSubmitting ? <CircularProgress size={20} color="inherit" /> : null}
           >
-            {brandDialogMode === 'add' ? 'Create' : 'Update'}
+            {brandSubmitting ? (brandDialogMode === 'add' ? 'Creating...' : 'Updating...') : (brandDialogMode === 'add' ? 'Create' : 'Update')}
           </Button>
         </DialogActions>
       </Dialog>
@@ -2143,8 +2251,10 @@ const Categories = () => {
             variant="contained"
             fullWidth={isMobile}
             size={isMobile ? "medium" : "medium"}
+            disabled={productSubmitting}
+            startIcon={productSubmitting ? <CircularProgress size={20} color="inherit" /> : null}
           >
-            {productDialogMode === 'add' ? 'Create' : 'Update'}
+            {productSubmitting ? (productDialogMode === 'add' ? 'Creating...' : 'Updating...') : (productDialogMode === 'add' ? 'Create' : 'Update')}
           </Button>
         </DialogActions>
       </Dialog>

@@ -461,25 +461,41 @@ const Dashboard = () => {
                   </Grid>
                   <Grid item xs={6}>
                     <Typography variant="body2" color="text.secondary">
-                      Cost
+                      Cost (FIFO)
                     </Typography>
                     <Typography variant="h6" fontWeight="bold" color="error.main">
                       Br {formatCurrency(overview.this_month.cost || 0)}
                     </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Based on actual purchase prices
+                    </Typography>
                   </Grid>
                   <Grid item xs={6}>
                     <Typography variant="body2" color="text.secondary">
-                      Profit
+                      Gross Profit
                     </Typography>
-                    <Typography variant="h6" fontWeight="bold" color="primary.main">
+                    <Typography 
+                      variant="h6" 
+                      fontWeight="bold" 
+                      color={(overview.this_month.profit || 0) >= 0 ? 'success.main' : 'error.main'}
+                    >
                       Br {formatCurrency(overview.this_month.profit || 0)}
                     </Typography>
+                    {overview.this_month.revenue > 0 && (
+                      <Typography variant="caption" color="text.secondary">
+                        Margin: {((overview.this_month.profit / overview.this_month.revenue) * 100).toFixed(2)}%
+                      </Typography>
+                    )}
                   </Grid>
                   <Grid item xs={6}>
                     <Typography variant="body2" color="text.secondary">
                       Net Profit
                     </Typography>
-                    <Typography variant="h6" fontWeight="bold" color="success.main">
+                    <Typography 
+                      variant="h6" 
+                      fontWeight="bold" 
+                      color={(overview.this_month.net_profit || 0) >= 0 ? 'success.main' : 'error.main'}
+                    >
                       Br {formatCurrency(overview.this_month.net_profit || 0)}
                     </Typography>
                   </Grid>

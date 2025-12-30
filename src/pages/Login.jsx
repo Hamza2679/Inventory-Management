@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   Card,
+  CircularProgress,
   Container,
   Fade,
   IconButton,
@@ -301,7 +302,7 @@ const Login = () => {
                     >
                       <Box>
                         <Typography variant="body2">
-                          {errorMessage || error}
+                          {errorMessage || (error && typeof error === 'object' ? error.message : error) || 'An error occurred'}
                         </Typography>
                         {cooldownSeconds > 0 && (
                           <Typography variant="body2" sx={{ mt: 1, fontWeight: 'bold' }}>
@@ -423,6 +424,7 @@ const Login = () => {
                         variant="contained"
                         size="large"
                         disabled={isLoading || cooldownSeconds > 0}
+                        startIcon={isLoading ? <CircularProgress size={20} color="inherit" /> : null}
                         endIcon={!isLoading && cooldownSeconds === 0 && <ArrowForward />}
                         sx={{ 
                           mb: 1.5, 

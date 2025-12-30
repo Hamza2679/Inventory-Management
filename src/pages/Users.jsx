@@ -44,6 +44,7 @@ const Users = () => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [editFormData, setEditFormData] = useState({});
   const [editError, setEditError] = useState('');
+  const [deletingUserId, setDeletingUserId] = useState(null);
 
   const { data: users = [], isLoading } = useGetUsersQuery();
   const [deleteUser] = useDeleteUserMutation();
@@ -56,6 +57,7 @@ const Users = () => {
 
   const handleDeleteConfirm = async () => {
     if (selectedUser) {
+      setDeletingUserId(selectedUser.id);
       try {
         await deleteUser(selectedUser.id).unwrap();
         setDeleteDialogOpen(false);
@@ -64,6 +66,8 @@ const Users = () => {
         if (import.meta.env.DEV) {
           console.error('Error deleting user:', err);
         }
+      } finally {
+        setDeletingUserId(null);
       }
     }
   };
@@ -333,9 +337,15 @@ const Users = () => {
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handleDeleteConfirm} color="error" variant="contained">
-            Delete
+          <Button onClick={() => setDeleteDialogOpen(false)} disabled={deletingUserId !== null}>Cancel</Button>
+          <Button 
+            onClick={handleDeleteConfirm} 
+            color="error" 
+            variant="contained"
+            disabled={deletingUserId !== null}
+            startIcon={deletingUserId !== null ? <CircularProgress size={20} color="inherit" /> : null}
+          >
+            {deletingUserId !== null ? 'Deleting...' : 'Delete'}
           </Button>
         </DialogActions>
       </Dialog>

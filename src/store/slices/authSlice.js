@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import apiService from '../../services/api';
 import { User } from '../../models/User';
+import { getAccessToken } from '../../utils/tokenRefresh';
 
 // Request deduplication for auth checks
 let authCheckPromise = null;
@@ -48,9 +49,10 @@ export const checkAuthStatus = createAsyncThunk(
       if (!apiService.isAuthenticated()) {
         return null;
       }
-      // Add a timeout wrapper to fail faster if API is unreachable
+      // Increase timeout for production (10 seconds) to handle cold starts
+      const timeout = import.meta.env.PROD ? 10000 : 3000;
       const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Auth check timeout')), 3000)
+        setTimeout(() => reject(new Error('Auth check timeout')), timeout)
       );
       const profilePromise = apiService.getProfile();
       
@@ -58,17 +60,22 @@ export const checkAuthStatus = createAsyncThunk(
       const user = User.fromJson(userData.user || userData);
       return user;
     } catch (error) {
-      // Clear invalid token if auth check fails
-      if (apiService.isAuthenticated()) {
-        apiService.logout();
+      // Only clear tokens if we get a 401 (unauthorized) response
+      // Don't clear on network errors or timeouts - user might still be valid
+      if (error?.response?.status === 401 || error?.status === 401) {
+        // Token is invalid - clear it
+        if (apiService.isAuthenticated()) {
+          apiService.logout();
+        }
       }
-      // Always resolve (don't reject) so app doesn't hang
-        throw null;
-      } finally {
-        // Clear the promise after completion
-        isCheckingAuth = false;
-        authCheckPromise = null;
-      }
+      // For network errors/timeouts, don't clear tokens - just return null
+      // This allows the user to stay logged in if it's just a temporary network issue
+      return null;
+    } finally {
+      // Clear the promise after completion
+      isCheckingAuth = false;
+      authCheckPromise = null;
+    }
     })();
 
     try {
@@ -106,7 +113,24 @@ const authSlice = createSlice({
       })
       .addCase(loginUser.fulfilled, (state, action) => {
         state.isLoading = false;
-        state.user = action.payload.user;
+        // Convert User instance to plain object for Redux serialization
+        const user = action.payload.user;
+        state.user = user && typeof user.toJson === 'function' 
+          ? user.toJson() 
+          : (user ? {
+              id: user.id,
+              email: user.email,
+              name: user.name,
+              role: user.role,
+              business_id: user.business_id,
+              employee_id: user.employee_id,
+              department: user.department,
+              position: user.position,
+              phone: user.phone,
+              avatar: user.avatar,
+              created_at: user.createdAt?.toISOString?.() || user.created_at,
+              updated_at: user.updatedAt?.toISOString?.() || user.updated_at,
+            } : null);
         state.token = action.payload.token;
         state.isAuthenticated = true;
         state.error = null;
@@ -123,17 +147,53 @@ const authSlice = createSlice({
       .addCase(checkAuthStatus.fulfilled, (state, action) => {
         state.isLoading = false;
         if (action.payload) {
-          state.user = action.payload;
+          // Convert User instance to plain object for Redux serialization
+          const user = action.payload;
+          state.user = user && typeof user.toJson === 'function' 
+            ? user.toJson() 
+            : (user ? {
+                id: user.id,
+                email: user.email,
+                name: user.name,
+                role: user.role,
+                business_id: user.business_id,
+                employee_id: user.employee_id,
+                department: user.department,
+                position: user.position,
+                phone: user.phone,
+                avatar: user.avatar,
+                created_at: user.createdAt?.toISOString?.() || user.created_at,
+                updated_at: user.updatedAt?.toISOString?.() || user.updated_at,
+              } : null);
           state.isAuthenticated = true;
         } else {
-          state.user = null;
-          state.isAuthenticated = false;
+          // If payload is null, check if token exists
+          // If token exists, keep user logged in (might be network issue)
+          // Only clear auth if no token exists
+          const hasToken = getAccessToken() || localStorage.getItem('auth_token');
+          if (!hasToken) {
+            state.user = null;
+            state.isAuthenticated = false;
+          } else {
+            // Token exists but API call failed - keep user logged in
+            // This handles network errors/timeouts without logging out
+            state.isAuthenticated = true;
+          }
         }
       })
       .addCase(checkAuthStatus.rejected, (state) => {
         state.isLoading = false;
-        state.user = null;
-        state.isAuthenticated = false;
+        // Only clear auth if no token exists
+        // Don't log out on network errors - keep user logged in if token exists
+        const hasToken = getAccessToken() || localStorage.getItem('auth_token');
+        if (!hasToken) {
+          state.user = null;
+          state.isAuthenticated = false;
+        } else {
+          // Token exists but check failed - keep user logged in
+          // This handles network errors/timeouts without logging out
+          state.isAuthenticated = true;
+        }
       })
       // Logout
       .addCase(logoutUser.fulfilled, (state) => {

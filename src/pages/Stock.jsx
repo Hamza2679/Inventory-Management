@@ -76,6 +76,10 @@ const Stock = () => {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [quantity, setQuantity] = useState('');
   const [location, setLocation] = useState('');
+  const [purchasePrice, setPurchasePrice] = useState('');
+  const [useProductPrice, setUseProductPrice] = useState(true);
+  const [supplierId, setSupplierId] = useState('');
+  const [suppliers, setSuppliers] = useState([]);
   const [dialogError, setDialogError] = useState('');
   
   // Dialog filter states
@@ -103,15 +107,17 @@ const Stock = () => {
   const loadData = async () => {
     try {
       setIsLoading(true);
-      const [stockData, catsData, brandsData] = await Promise.all([
+      const [stockData, catsData, brandsData, suppliersData] = await Promise.all([
         apiService.getStock(),
         apiService.getCategories(null, true), // flat=true
         apiService.getBrands(),
+        apiService.getSuppliers(),
       ]);
       setStock(stockData);
       setCategories(catsData);
       setBrands(brandsData);
       setAvailableBrands(brandsData); // Initially show all brands
+      setSuppliers(suppliersData);
       setError('');
     } catch (err) {
       setError('Failed to load stock data');
@@ -347,6 +353,9 @@ const Stock = () => {
       setDialogBrandId('');
     }
     setQuantity('');
+    setPurchasePrice('');
+    setUseProductPrice(true);
+    setSupplierId('');
     setDialogError('');
     setAddDialogOpen(true);
   };
@@ -373,19 +382,45 @@ const Stock = () => {
       return;
     }
 
+    if (!useProductPrice && (!purchasePrice || parseFloat(purchasePrice) < 0)) {
+      setDialogError('Purchase price must be greater than or equal to 0');
+      return;
+    }
+
     try {
       const productId = selectedStock?.product_id || selectedProduct?.id;
-      await apiService.addStock({
+      const stockData = {
         product_id: productId,
         quantity: parseInt(quantity),
-        location: location || null,
-      });
+      };
+      
+      // Only include location if it's not empty
+      if (location && location.trim()) {
+        stockData.location = location.trim();
+      }
+
+      // Add purchase_price if user specified it (not using product price)
+      if (!useProductPrice && purchasePrice) {
+        stockData.purchase_price = parseFloat(purchasePrice);
+      }
+
+      // Add supplier_id if selected
+      if (supplierId) {
+        stockData.supplier_id = parseInt(supplierId);
+      }
+      
+      await apiService.addStock(stockData);
       
       setSuccess('Stock added successfully');
       setAddDialogOpen(false);
-      // Reset dialog filters
+      // Reset dialog filters and form
       setDialogCategoryPath([]);
       setDialogBrandId('');
+      setQuantity('');
+      setLocation('');
+      setPurchasePrice('');
+      setUseProductPrice(true);
+      setSupplierId('');
       await loadData();
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
@@ -852,6 +887,55 @@ const Stock = () => {
                 placeholder="e.g., Warehouse A, Shelf B3"
               />
             </Grid>
+            <Grid item xs={12}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <input
+                  type="checkbox"
+                  checked={useProductPrice}
+                  onChange={(e) => {
+                    setUseProductPrice(e.target.checked);
+                    if (e.target.checked) {
+                      setPurchasePrice('');
+                    }
+                  }}
+                  style={{ cursor: 'pointer' }}
+                />
+                <Typography variant="body2">
+                  Use product price ({selectedProduct?.price || selectedStock?.price || 'N/A'} birr)
+                </Typography>
+              </Box>
+            </Grid>
+            {!useProductPrice && (
+              <Grid item xs={12}>
+                <TextField
+                  fullWidth
+                  label="Purchase Price (birr) *"
+                  type="number"
+                  value={purchasePrice}
+                  onChange={(e) => setPurchasePrice(e.target.value)}
+                  required={!useProductPrice}
+                  inputProps={{ min: 0, step: 0.01 }}
+                  placeholder="Enter actual purchase price"
+                  helperText="Enter the actual price you paid for this stock"
+                />
+              </Grid>
+            )}
+            <Grid item xs={12}>
+              <TextField
+                fullWidth
+                select
+                label="Supplier (Optional)"
+                value={supplierId}
+                onChange={(e) => setSupplierId(e.target.value)}
+              >
+                <MenuItem value="">Select Supplier</MenuItem>
+                {suppliers.map((supplier) => (
+                  <MenuItem key={supplier.id} value={supplier.id}>
+                    {supplier.name}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
             {dialogError && (
               <Grid item xs={12}>
                 <Alert severity="error">{dialogError}</Alert>
@@ -863,9 +947,14 @@ const Stock = () => {
           <Button 
             onClick={() => {
               setAddDialogOpen(false);
-              // Reset dialog filters when canceling
+              // Reset dialog filters and form when canceling
               setDialogCategoryPath([]);
               setDialogBrandId('');
+              setQuantity('');
+              setLocation('');
+              setPurchasePrice('');
+              setUseProductPrice(true);
+              setSupplierId('');
             }}
           >
             Cancel

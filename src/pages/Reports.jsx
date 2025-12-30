@@ -54,6 +54,10 @@ const Reports = () => {
   const [selectedProductForRestock, setSelectedProductForRestock] = useState(null);
   const [restockQuantity, setRestockQuantity] = useState('');
   const [restockLocation, setRestockLocation] = useState('');
+  const [restockPurchasePrice, setRestockPurchasePrice] = useState('');
+  const [restockUseProductPrice, setRestockUseProductPrice] = useState(true);
+  const [restockSupplierId, setRestockSupplierId] = useState('');
+  const [restockSuppliers, setRestockSuppliers] = useState([]);
   const [restockError, setRestockError] = useState('');
   const [restockSuccess, setRestockSuccess] = useState('');
   const [restocking, setRestocking] = useState(false);
@@ -100,6 +104,9 @@ const Reports = () => {
     setSelectedProductForRestock(product);
     setRestockQuantity('');
     setRestockLocation('');
+    setRestockPurchasePrice('');
+    setRestockUseProductPrice(true);
+    setRestockSupplierId('');
     setRestockError('');
     setRestockSuccess('');
     setRestockDialogOpen(true);
@@ -110,6 +117,9 @@ const Reports = () => {
     setSelectedProductForRestock(null);
     setRestockQuantity('');
     setRestockLocation('');
+    setRestockPurchasePrice('');
+    setRestockUseProductPrice(true);
+    setRestockSupplierId('');
     setRestockError('');
     setRestockSuccess('');
   };
@@ -130,13 +140,35 @@ const Reports = () => {
       return;
     }
 
+    if (!restockUseProductPrice && (!restockPurchasePrice || parseFloat(restockPurchasePrice) < 0)) {
+      setRestockError('Purchase price must be greater than or equal to 0');
+      setRestocking(false);
+      return;
+    }
+
     try {
       const productId = selectedProductForRestock.id || selectedProductForRestock.product_id;
-      await apiService.addStock({
+      const stockData = {
         product_id: productId,
         quantity: parseInt(restockQuantity),
-        location: restockLocation.trim() || null,
-      });
+      };
+      
+      // Only include location if it's not empty
+      if (restockLocation && restockLocation.trim()) {
+        stockData.location = restockLocation.trim();
+      }
+
+      // Add purchase_price if user specified it (not using product price)
+      if (!restockUseProductPrice && restockPurchasePrice) {
+        stockData.purchase_price = parseFloat(restockPurchasePrice);
+      }
+
+      // Add supplier_id if selected
+      if (restockSupplierId) {
+        stockData.supplier_id = parseInt(restockSupplierId);
+      }
+      
+      await apiService.addStock(stockData);
 
       setRestockSuccess('Stock added successfully');
       handleCloseRestockDialog();
@@ -738,6 +770,13 @@ const Reports = () => {
           </Grid>
           <Typography variant="caption" color="text.secondary" sx={{ mt: 2, display: 'block' }}>
             Note: Click the filter icon next to each report to apply advanced filters. Sales, Expenses, and Profit reports support period-based filtering. Products and Stock reports support category, brand, and other filters.
+            <Box sx={{ mt: 2, p: 2, bgcolor: 'info.light', borderRadius: 1 }}>
+              <Typography variant="body2" color="info.dark">
+                <strong>FIFO Inventory Costing:</strong> All reports use FIFO (First In First Out) costing method. 
+                Sales reports show actual cost prices and profit calculations based on purchase prices. 
+                Stock reports include FIFO inventory values alongside regular values.
+              </Typography>
+            </Box>
           </Typography>
         </CardContent>
       </Card>
@@ -1148,6 +1187,55 @@ const Reports = () => {
                     helperText="Optional: Specify the location for this stock"
                   />
                 </Grid>
+                <Grid item xs={12}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <input
+                      type="checkbox"
+                      checked={restockUseProductPrice}
+                      onChange={(e) => {
+                        setRestockUseProductPrice(e.target.checked);
+                        if (e.target.checked) {
+                          setRestockPurchasePrice('');
+                        }
+                      }}
+                      style={{ cursor: 'pointer' }}
+                    />
+                    <Typography variant="body2">
+                      Use product price ({selectedProductForRestock?.price || 'N/A'} birr)
+                    </Typography>
+                  </Box>
+                </Grid>
+                {!restockUseProductPrice && (
+                  <Grid item xs={12}>
+                    <TextField
+                      fullWidth
+                      label="Purchase Price (birr) *"
+                      type="number"
+                      value={restockPurchasePrice}
+                      onChange={(e) => setRestockPurchasePrice(e.target.value)}
+                      required={!restockUseProductPrice}
+                      inputProps={{ min: 0, step: 0.01 }}
+                      placeholder="Enter actual purchase price"
+                      helperText="Enter the actual price you paid for this stock"
+                    />
+                  </Grid>
+                )}
+                <Grid item xs={12}>
+                  <TextField
+                    fullWidth
+                    select
+                    label="Supplier (Optional)"
+                    value={restockSupplierId}
+                    onChange={(e) => setRestockSupplierId(e.target.value)}
+                  >
+                    <MenuItem value="">Select Supplier</MenuItem>
+                    {restockSuppliers.map((supplier) => (
+                      <MenuItem key={supplier.id} value={supplier.id}>
+                        {supplier.name}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Grid>
               </Grid>
             </Box>
           )}
@@ -1160,7 +1248,7 @@ const Reports = () => {
             onClick={handleRestock} 
             variant="contained" 
             color="success"
-            disabled={restocking || !restockQuantity || parseFloat(restockQuantity) <= 0}
+            disabled={restocking || !restockQuantity || parseFloat(restockQuantity) <= 0 || (!restockUseProductPrice && (!restockPurchasePrice || parseFloat(restockPurchasePrice) < 0))}
             startIcon={restocking ? <CircularProgress size={16} /> : <AddCircle />}
           >
             {restocking ? 'Adding...' : 'Add Stock'}

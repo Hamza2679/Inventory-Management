@@ -57,6 +57,24 @@ const Sales = () => {
     );
   });
 
+  // Calculate profit for a sale
+  const calculateProfit = (sale) => {
+    const salePrice = parseFloat(sale.salePrice || sale.unitPrice || sale.sale_price || 0);
+    const costPrice = parseFloat(sale.costPrice || sale.cost_price || 0);
+    const quantity = parseInt(sale.quantity || 0);
+    
+    const profitPerUnit = salePrice - costPrice;
+    const totalProfit = profitPerUnit * quantity;
+    const margin = salePrice > 0 ? ((profitPerUnit / salePrice) * 100) : 0;
+    
+    return {
+      perUnit: profitPerUnit,
+      total: totalProfit,
+      margin: margin,
+      hasCost: costPrice > 0
+    };
+  };
+
   const handleOpenRefundDialog = (sale) => {
     setSelectedSale(sale);
     setRefundFormData({
@@ -209,6 +227,50 @@ const Sales = () => {
                         />
                         {' • Sold by: '}{sale.soldBy || sale.employeeName || sale.employee_name || 'N/A'}
                       </Typography>
+                      {(() => {
+                        const profit = calculateProfit(sale);
+                        if (profit.hasCost) {
+                          return (
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                              Cost: Br {parseFloat(sale.costPrice || sale.cost_price || 0).toFixed(2)} • 
+                              {' Profit: '}
+                              <Typography 
+                                component="span" 
+                                variant="body2" 
+                                sx={{ 
+                                  color: profit.perUnit >= 0 ? 'success.main' : 'error.main',
+                                  fontWeight: 'bold'
+                                }}
+                              >
+                                Br {profit.perUnit.toFixed(2)}/unit
+                              </Typography>
+                              {' • Total Profit: '}
+                              <Typography 
+                                component="span" 
+                                variant="body2" 
+                                sx={{ 
+                                  color: profit.total >= 0 ? 'success.main' : 'error.main',
+                                  fontWeight: 'bold'
+                                }}
+                              >
+                                Br {profit.total.toFixed(2)}
+                              </Typography>
+                              {' • Margin: '}
+                              <Typography 
+                                component="span" 
+                                variant="body2" 
+                                sx={{ 
+                                  color: profit.margin >= 0 ? 'success.main' : 'error.main',
+                                  fontWeight: 'bold'
+                                }}
+                              >
+                                {profit.margin.toFixed(1)}%
+                              </Typography>
+                            </Typography>
+                          );
+                        }
+                        return null;
+                      })()}
                       {sale.isRefunded && (
                         <Typography variant="body2" color="error.main" sx={{ mt: 0.5 }}>
                           Refunded: {sale.refundQuantity || sale.quantity} units • {sale.refundReason ? `Reason: ${sale.refundReason}` : ''}

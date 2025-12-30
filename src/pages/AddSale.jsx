@@ -62,6 +62,36 @@ const AddSale = () => {
     return typeof id === 'string' ? parseInt(id) : id;
   };
 
+  // Calculate selling price: use selling_price if available, otherwise calculate as base price × 1.35
+  // Round to nearest whole number (no decimals)
+  const calculateSellingPrice = (product) => {
+    if (!product) return 0;
+    
+    try {
+      // Use existing selling_price if available (check both fields for compatibility)
+      const existingPrice = product.selling_price || product.sale_price;
+      if (existingPrice) {
+        const price = parseFloat(existingPrice);
+        if (!isNaN(price) && price >= 0) {
+          return Math.round(price);
+        }
+      }
+      
+      // Otherwise calculate: base price × 1.35, then round to nearest
+      const basePrice = product.price ? parseFloat(product.price) : 0;
+      if (!isNaN(basePrice) && basePrice >= 0) {
+        return Math.round(basePrice * 1.35);
+      }
+      
+      return 0;
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error('Error calculating selling price:', error);
+      }
+      return 0;
+    }
+  };
+
   // Helper functions for cascading category selection
   const getRootCategories = () => {
     return categories.filter(cat => !cat.parent_id || cat.parent_id === null);
@@ -198,9 +228,15 @@ const AddSale = () => {
         product_id: parseInt(formData.product_id),
         quantity: parseInt(formData.quantity),
         sale_price: parseFloat(formData.sale_price),
-        customer_name: formData.customer_name?.trim() || null,
-        customer_contact: formData.customer_contact?.trim() || null,
       };
+      
+      // Only include customer fields if they have values
+      if (formData.customer_name && formData.customer_name.trim()) {
+        saleData.customer_name = formData.customer_name.trim();
+      }
+      if (formData.customer_contact && formData.customer_contact.trim()) {
+        saleData.customer_contact = formData.customer_contact.trim();
+      }
 
       await createSale(saleData).unwrap();
       navigate('/sales');
@@ -209,10 +245,10 @@ const AddSale = () => {
     }
   };
 
-  // Calculate total
+  // Calculate total (rounded to nearest whole number)
   const total = formData.quantity && formData.sale_price
-    ? (parseFloat(formData.quantity) * parseFloat(formData.sale_price)).toFixed(2)
-    : '0.00';
+    ? Math.round(parseFloat(formData.quantity) * parseFloat(formData.sale_price))
+    : 0;
 
   return (
     <DashboardLayout>
@@ -336,21 +372,41 @@ const AddSale = () => {
                 options={products}
                 getOptionLabel={(option) => {
                   if (!option) return '';
-                  const name = option.name || 'Unknown Product';
-                  const price = option.price ? parseFloat(option.price).toFixed(2) : '0.00';
-                  const category = option.category_name ? ` [${option.category_name}]` : '';
-                  return `${name}${category} - Br ${price}`;
+                  try {
+                    const name = option.name || 'Unknown Product';
+                    const sellingPrice = calculateSellingPrice(option);
+                    const priceDisplay = (sellingPrice || 0).toString();
+                    const category = option.category_name ? ` [${option.category_name}]` : '';
+                    return `${name}${category} - Br ${priceDisplay}`;
+                  } catch (error) {
+                    if (import.meta.env.DEV) {
+                      console.error('Error in getOptionLabel:', error);
+                    }
+                    return option.name || 'Unknown Product';
+                  }
                 }}
                 isOptionEqualToValue={(option, value) => option?.id === value?.id}
                 value={selectedProduct}
                 onChange={(event, newValue) => {
                   setSelectedProduct(newValue);
                   if (newValue) {
-                    setFormData(prev => ({
-                      ...prev,
-                      product_id: newValue.id,
-                      sale_price: newValue.price ? parseFloat(newValue.price) : '',
-                    }));
+                    try {
+                      const calculatedPrice = calculateSellingPrice(newValue);
+                      setFormData(prev => ({
+                        ...prev,
+                        product_id: newValue.id,
+                        sale_price: calculatedPrice || 0,
+                      }));
+                    } catch (error) {
+                      if (import.meta.env.DEV) {
+                        console.error('Error setting product price:', error);
+                      }
+                      setFormData(prev => ({
+                        ...prev,
+                        product_id: newValue.id,
+                        sale_price: 0,
+                      }));
+                    }
                   } else {
                     setFormData(prev => ({
                       ...prev,
@@ -441,13 +497,33 @@ const AddSale = () => {
                 name="sale_price"
                 type="number"
                 value={formData.sale_price}
-                onChange={handleChange}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setErrorMessage('');
+                  
+                  // If empty, allow it (user might be clearing the field)
+                  if (value === '' || value === null || value === undefined) {
+                    setFormData(prev => ({ ...prev, sale_price: '' }));
+                    return;
+                  }
+                  
+                  // Round to nearest whole number if valid number
+                  const numValue = parseFloat(value);
+                  if (!isNaN(numValue)) {
+                    const rounded = Math.round(numValue);
+                    setFormData(prev => ({ ...prev, sale_price: rounded }));
+                  } else {
+                    // Invalid input, keep previous value
+                    return;
+                  }
+                }}
                 required
-                inputProps={{ min: 0, step: 0.01 }}
+                inputProps={{ min: 0, step: 1 }}
                 error={!!errorMessage && (!formData.sale_price || parseFloat(formData.sale_price) < 0)}
                 InputProps={{
                   startAdornment: <Typography sx={{ mr: 1 }}>Br</Typography>,
                 }}
+                helperText="Price will be rounded to nearest whole number"
               />
             </Grid>
 
@@ -457,7 +533,7 @@ const AddSale = () => {
                   Total: Br {total}
                 </Typography>
                 <Typography variant="body2">
-                  {formData.quantity || 0} × Br {formData.sale_price || '0.00'} = Br {total}
+                  {formData.quantity || 0} × Br {formData.sale_price ? (isNaN(parseFloat(formData.sale_price)) ? 0 : Math.round(parseFloat(formData.sale_price))) : 0} = Br {total}
                 </Typography>
               </Card>
             </Grid>
