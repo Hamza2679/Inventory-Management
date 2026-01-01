@@ -44,6 +44,45 @@ import DateDisplay from '../components/DateDisplay';
 import { useRole } from '../hooks/useRole';
 import apiService from '../services/api';
 
+// Request deduplication cache for dashboard API calls
+const dashboardRequestCache = {
+  summary: { promise: null, timestamp: 0 },
+  stockGraph: { promise: null, timestamp: 0 },
+  salesGraph: { promise: null, timestamp: 0 },
+  activities: { promise: null, timestamp: 0 },
+};
+
+const CACHE_DURATION = 5000; // 5 seconds cache to prevent duplicate requests
+
+const getCachedRequest = (key, requestFn) => {
+  const now = Date.now();
+  
+  // Initialize cache entry if it doesn't exist (for dynamic keys)
+  if (!dashboardRequestCache[key]) {
+    dashboardRequestCache[key] = { promise: null, timestamp: 0 };
+  }
+  
+  const cached = dashboardRequestCache[key];
+  
+  // If there's a pending request, return it
+  if (cached && cached.promise && (now - cached.timestamp) < CACHE_DURATION) {
+    return cached.promise;
+  }
+  
+  // Create new request and cache it
+  const promise = requestFn().finally(() => {
+    // Clear cache after request completes
+    setTimeout(() => {
+      if (dashboardRequestCache[key]) {
+        dashboardRequestCache[key].promise = null;
+      }
+    }, CACHE_DURATION);
+  });
+  
+  dashboardRequestCache[key] = { promise, timestamp: now };
+  return promise;
+};
+
 const Dashboard = () => {
   const { isOwnerOrAdmin } = useRole();
   const [dashboardData, setDashboardData] = useState(null);
@@ -53,26 +92,52 @@ const Dashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadingActivities, setLoadingActivities] = useState(false);
   const [graphPeriod, setGraphPeriod] = useState('daily');
+  const [errorMessage, setErrorMessage] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const hasLoadedRef = React.useRef(false); // Prevent StrictMode double-mounting
+  const activitiesLoadingRef = React.useRef(false); // Prevent concurrent activity requests
+  const dashboardLoadingRef = React.useRef(false); // Prevent concurrent dashboard data requests
+  const stockGraphLoadingRef = React.useRef(false); // Prevent concurrent stock graph requests
+  const salesGraphLoadingRef = React.useRef(false); // Prevent concurrent sales graph requests
 
   // Define helper functions before useEffect
   const loadStockGraph = useCallback(async () => {
+    // Prevent concurrent requests
+    if (stockGraphLoadingRef.current) {
+      return;
+    }
+    
     try {
-      const data = await apiService.getStockValueGraphData(12);
+      stockGraphLoadingRef.current = true;
+      const data = await getCachedRequest('stockGraph', () => 
+        apiService.getStockValueGraphData(12)
+      );
       setStockGraphData(data);
     } catch (err) {
       if (import.meta.env.DEV) {
         console.error('Error loading stock graph:', err);
       }
       setStockGraphData(null);
+    } finally {
+      stockGraphLoadingRef.current = false;
     }
   }, []);
 
   const loadActivities = useCallback(async () => {
+    // Prevent concurrent requests
+    if (activitiesLoadingRef.current) {
+      return;
+    }
+    
     try {
+      activitiesLoadingRef.current = true;
       setLoadingActivities(true);
       // Get recent activity logs (last 10, sorted by most recent)
       // API returns { data: [...], pagination: {...} }, getActivityLogs extracts the data array
-      const data = await apiService.getActivityLogs({ limit: 10, offset: 0 });
+      // Use cached request to prevent duplicates
+      const data = await getCachedRequest('activities', () => 
+        apiService.getActivityLogs({ limit: 10, offset: 0 })
+      );
       
       // Log for debugging
       if (data && data.length > 0) {
@@ -109,57 +174,147 @@ const Dashboard = () => {
       return [];
     } finally {
       setLoadingActivities(false);
+      activitiesLoadingRef.current = false;
     }
   }, []);
 
   const loadSalesGraph = useCallback(async () => {
+    // Prevent concurrent requests
+    if (salesGraphLoadingRef.current) {
+      return;
+    }
+    
     try {
+      salesGraphLoadingRef.current = true;
       const months = graphPeriod === 'daily' ? 1 : 12;
-      const data = await apiService.getSalesGraphData(graphPeriod, months);
+      // Create cache key that includes period to cache different periods separately
+      const cacheKey = `salesGraph_${graphPeriod}_${months}`;
+      const data = await getCachedRequest(cacheKey, () => 
+        apiService.getSalesGraphData(graphPeriod, months)
+      );
       setSalesGraphData(data);
     } catch (err) {
       if (import.meta.env.DEV) {
         console.error('Error loading sales graph:', err);
       }
       setSalesGraphData(null);
+    } finally {
+      salesGraphLoadingRef.current = false;
     }
   }, [graphPeriod]);
 
+  // Normalize dashboard data structure to handle API response variations
+  const normalizeDashboardData = useCallback((data) => {
+    if (!data) return null;
+
+    // If data already has overview structure, return as is
+    if (data.overview) {
+      return data;
+    }
+
+    // If data is flat structure, wrap it in overview
+    // Check if it looks like a flat structure (has top-level properties that should be in overview)
+    if (data.total_products !== undefined || data.total_stock_value !== undefined) {
+      return {
+        overview: {
+          total_products: data.total_products || 0,
+          total_stock_value: data.total_stock_value || 0,
+          low_stock_count: data.low_stock_count || 0,
+          today_sales: data.today_sales || { revenue: 0, transactions: 0, quantity_sold: 0 },
+          this_month: data.this_month || null,
+          growth: data.growth || null,
+        },
+        recent_sales: data.recent_sales || data.recentSales || [],
+        top_products: data.top_products || data.topProducts || [],
+      };
+    }
+
+    // If data structure is unexpected, try to create minimal valid structure
+    return {
+      overview: {
+        total_products: data.totalProducts || 0,
+        total_stock_value: data.totalStockValue || 0,
+        low_stock_count: data.lowStockCount || 0,
+        today_sales: data.todaySales || { revenue: 0, transactions: 0, quantity_sold: 0 },
+        this_month: data.thisMonth || null,
+        growth: data.growth || null,
+      },
+      recent_sales: data.recent_sales || data.recentSales || [],
+      top_products: data.top_products || data.topProducts || [],
+    };
+  }, []);
+
   // Load dashboard data on mount
   useEffect(() => {
+    // Prevent duplicate calls from React StrictMode
+    if (hasLoadedRef.current) {
+      return;
+    }
+    hasLoadedRef.current = true;
+
     let isMounted = true;
+    let errorDetails = null;
+    let loadingTimeout = null;
 
     const loadDashboardData = async () => {
+      // Prevent concurrent requests
+      if (dashboardLoadingRef.current) {
+        return;
+      }
+      
       try {
+        dashboardLoadingRef.current = true;
         setIsLoading(true);
+        errorDetails = null;
         
-        // Load dashboard summary, sales graph, stock graph, and activities in parallel
-        const [summary, salesGraph, stockGraph] = await Promise.allSettled([
-          apiService.getDashboardSummary(),
-          apiService.getSalesGraphData(graphPeriod, graphPeriod === 'daily' ? 1 : 12),
-          apiService.getStockValueGraphData(12),
+        // Set a maximum loading timeout (30 seconds) to prevent infinite loading
+        loadingTimeout = setTimeout(() => {
+          if (isMounted) {
+            setIsLoading(false);
+            setErrorMessage('Request timeout: Dashboard data is taking too long to load. Please try again.');
+            dashboardLoadingRef.current = false;
+          }
+        }, 30000);
+        
+        // Load dashboard summary and stock graph in parallel (sales graph loaded separately)
+        // Use cached requests to prevent duplicates
+        const [summary, stockGraph] = await Promise.allSettled([
+          getCachedRequest('summary', () => apiService.getDashboardSummary()),
+          getCachedRequest('stockGraph', () => apiService.getStockValueGraphData(12)),
         ]);
+
+        // Clear timeout if requests complete
+        if (loadingTimeout) {
+          clearTimeout(loadingTimeout);
+          loadingTimeout = null;
+        }
 
         if (!isMounted) return;
 
         // Handle dashboard summary
         if (summary.status === 'fulfilled' && summary.value) {
-          setDashboardData(summary.value);
+          // Normalize the data structure
+          const normalizedData = normalizeDashboardData(summary.value);
+          if (normalizedData && normalizedData.overview) {
+            setDashboardData(normalizedData);
+            setErrorMessage(null); // Clear any previous errors
+          } else {
+            errorDetails = 'Invalid data structure: missing overview';
+            if (import.meta.env.DEV) {
+              console.error('Dashboard data missing overview:', summary.value);
+            }
+            setDashboardData(null);
+            setErrorMessage(errorDetails);
+          }
         } else {
+          const reason = summary.reason || summary.status;
+          const errorMsg = reason?.message || reason?.toString() || 'Unknown error';
+          errorDetails = `Failed to load dashboard summary: ${errorMsg}`;
           if (import.meta.env.DEV) {
             console.error('Failed to load dashboard summary:', summary.reason);
           }
           setDashboardData(null);
-        }
-
-        // Handle sales graph
-        if (salesGraph.status === 'fulfilled' && salesGraph.value) {
-          setSalesGraphData(salesGraph.value);
-        } else {
-          if (import.meta.env.DEV) {
-            console.error('Failed to load sales graph:', salesGraph.reason);
-          }
-          setSalesGraphData(null);
+          setErrorMessage(errorDetails);
         }
 
         // Handle stock graph
@@ -172,26 +327,63 @@ const Dashboard = () => {
           setStockGraphData(null);
         }
       } catch (err) {
+        errorDetails = `Error loading dashboard data: ${err?.message || 'Unknown error'}`;
         if (import.meta.env.DEV) {
           console.error('Error loading dashboard data:', err);
         }
         if (isMounted) {
           setDashboardData(null);
+          setErrorMessage(errorDetails);
         }
       } finally {
+        // Always clear timeout and loading state
+        if (loadingTimeout) {
+          clearTimeout(loadingTimeout);
+        }
         if (isMounted) {
           setIsLoading(false);
+        }
+        dashboardLoadingRef.current = false;
+        // Reset hasLoadedRef on error to allow retry
+        if (errorDetails && isMounted) {
+          // Allow retry after a delay
+          setTimeout(() => {
+            hasLoadedRef.current = false;
+          }, 2000);
+        }
+      }
+    };
+
+    const loadActivitiesSafely = async () => {
+      try {
+        // Add small delay to avoid simultaneous calls with DashboardLayout's activity loading
+        // This prevents rate limiting from multiple activity API calls
+        await new Promise(resolve => setTimeout(resolve, 500));
+        await loadActivities();
+      } catch (err) {
+        // loadActivities already has error handling, but catch any unexpected errors
+        if (import.meta.env.DEV) {
+          console.error('Unexpected error in loadActivities:', err);
         }
       }
     };
 
     loadDashboardData();
-    loadActivities();
+    // Delay activity loading slightly to avoid simultaneous calls with DashboardLayout
+    loadActivitiesSafely();
 
     return () => {
       isMounted = false;
+      // Clear any pending timeouts
+      if (loadingTimeout) {
+        clearTimeout(loadingTimeout);
+      }
+      // Reset ref on unmount to allow remounting if needed
+      hasLoadedRef.current = false;
+      // Reset loading refs
+      dashboardLoadingRef.current = false;
     };
-  }, []); // Only run on mount
+  }, [normalizeDashboardData, loadActivities]); // Include dependencies
 
   // Reload sales graph when period changes
   useEffect(() => {
@@ -334,6 +526,61 @@ const Dashboard = () => {
     });
   };
 
+  // Retry function that doesn't require full page reload
+  const handleRetry = useCallback(async () => {
+    setRetryCount(prev => prev + 1);
+    setErrorMessage(null);
+    setIsLoading(true);
+    setDashboardData(null);
+    
+    // Prevent concurrent retry requests
+    if (dashboardLoadingRef.current) {
+      return;
+    }
+    
+    try {
+      dashboardLoadingRef.current = true;
+      // Reload dashboard data (clear cache first to force fresh data)
+      dashboardRequestCache.summary.promise = null;
+      dashboardRequestCache.stockGraph.promise = null;
+      
+      const [summary, stockGraph] = await Promise.allSettled([
+        getCachedRequest('summary', () => apiService.getDashboardSummary()),
+        getCachedRequest('stockGraph', () => apiService.getStockValueGraphData(12)),
+      ]);
+
+      // Handle dashboard summary
+      if (summary.status === 'fulfilled' && summary.value) {
+        const normalizedData = normalizeDashboardData(summary.value);
+        if (normalizedData && normalizedData.overview) {
+          setDashboardData(normalizedData);
+          setErrorMessage(null);
+        } else {
+          setErrorMessage('Invalid data structure: missing overview');
+          setDashboardData(null);
+        }
+      } else {
+        const reason = summary.reason || summary.status;
+        setErrorMessage(`Failed to load dashboard summary: ${reason?.message || reason || 'Unknown error'}`);
+        setDashboardData(null);
+      }
+
+      // Handle stock graph
+      if (stockGraph.status === 'fulfilled' && stockGraph.value) {
+        setStockGraphData(stockGraph.value);
+      }
+
+      // Reload activities
+      await loadActivities();
+    } catch (err) {
+      setErrorMessage(`Error loading dashboard data: ${err?.message || 'Unknown error'}`);
+      setDashboardData(null);
+    } finally {
+      setIsLoading(false);
+      dashboardLoadingRef.current = false;
+    }
+  }, [normalizeDashboardData, loadActivities]);
+
   if (isLoading) {
     return (
       <DashboardLayout>
@@ -344,7 +591,13 @@ const Dashboard = () => {
     );
   }
 
-  if (!dashboardData) {
+  // Validate dashboard data before rendering
+  const isValidDashboardData = dashboardData && 
+    dashboardData.overview && 
+    typeof dashboardData.overview === 'object' &&
+    !dashboardData._error;
+
+  if (!isValidDashboardData) {
     return (
       <DashboardLayout>
         <Typography variant="h4" fontWeight="bold" gutterBottom>
@@ -354,25 +607,45 @@ const Dashboard = () => {
           <Typography variant="h6" color="text.secondary" gutterBottom>
             Unable to load dashboard data
           </Typography>
+          {errorMessage && (
+            <Typography variant="body2" color="error" sx={{ mb: 2, mt: 1 }}>
+              {errorMessage}
+            </Typography>
+          )}
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Please check your connection and try again.
+            {errorMessage 
+              ? 'Please check your connection and try again.' 
+              : 'Please check your connection and try again.'}
           </Typography>
-          <Typography variant="caption" color="error" sx={{ display: 'block', mb: 2 }}>
-            Check browser console for error details
-          </Typography>
-          <Button variant="contained" onClick={() => {
-            setIsLoading(true);
-            setDashboardData(null);
-            window.location.reload();
-          }}>
-            Retry
-          </Button>
+          {import.meta.env.DEV && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+              Check browser console for error details
+            </Typography>
+          )}
+          <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', mt: 3 }}>
+            <Button 
+              variant="contained" 
+              onClick={handleRetry}
+              disabled={isLoading}
+            >
+              {isLoading ? 'Retrying...' : 'Retry'}
+            </Button>
+            {retryCount > 0 && (
+              <Button 
+                variant="outlined" 
+                onClick={() => window.location.reload()}
+              >
+                Reload Page
+              </Button>
+            )}
+          </Box>
         </Card>
       </DashboardLayout>
     );
   }
 
-  if (!dashboardData.overview) {
+  // Additional validation - ensure overview has required structure
+  if (dashboardData && dashboardData.overview && typeof dashboardData.overview !== 'object') {
     return (
       <DashboardLayout>
         <Typography variant="h4" fontWeight="bold" gutterBottom>
@@ -383,17 +656,46 @@ const Dashboard = () => {
             Invalid dashboard data format
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            The server returned data in an unexpected format.
+            The server returned data in an unexpected format. Expected 'overview' to be an object.
           </Typography>
-          <Button variant="contained" onClick={() => window.location.reload()}>
-            Retry
-          </Button>
+          {errorMessage && (
+            <Typography variant="body2" color="error" sx={{ mb: 2 }}>
+              {errorMessage}
+            </Typography>
+          )}
+          <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', mt: 3 }}>
+            <Button variant="contained" onClick={handleRetry} disabled={isLoading}>
+              {isLoading ? 'Retrying...' : 'Retry'}
+            </Button>
+            <Button variant="outlined" onClick={() => window.location.reload()}>
+              Reload Page
+            </Button>
+          </Box>
         </Card>
       </DashboardLayout>
     );
   }
 
-  const { overview, recent_sales = [], top_products = [] } = dashboardData;
+  // Safely extract data with validation
+  const overview = dashboardData?.overview || {};
+  const recent_sales = Array.isArray(dashboardData?.recent_sales) 
+    ? dashboardData.recent_sales 
+    : Array.isArray(dashboardData?.recentSales)
+    ? dashboardData.recentSales
+    : [];
+  const top_products = Array.isArray(dashboardData?.top_products)
+    ? dashboardData.top_products
+    : Array.isArray(dashboardData?.topProducts)
+    ? dashboardData.topProducts
+    : [];
+
+  // Use new explicit fields with backward compatibility fallback
+  const thisMonth = overview?.this_month || {};
+  const cost = thisMonth.cost_fifo || thisMonth.cost || 0;
+  const grossProfit = thisMonth.gross_profit || thisMonth.profit || 0;
+  const expenses = thisMonth.expenses || 0;
+  // Calculate net_profit if not provided by backend (fallback calculation)
+  const netProfit = thisMonth.net_profit ?? (grossProfit - expenses);
 
   return (
     <DashboardLayout>
@@ -456,7 +758,7 @@ const Dashboard = () => {
                       Revenue
                     </Typography>
                     <Typography variant="h6" fontWeight="bold" color="success.main">
-                      Br {formatCurrency(overview.this_month.revenue || 0)}
+                      Br {formatCurrency(thisMonth.revenue || 0)}
                     </Typography>
                   </Grid>
                   <Grid item xs={6}>
@@ -464,7 +766,7 @@ const Dashboard = () => {
                       Cost (FIFO)
                     </Typography>
                     <Typography variant="h6" fontWeight="bold" color="error.main">
-                      Br {formatCurrency(overview.this_month.cost || 0)}
+                      Br {formatCurrency(cost)}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
                       Based on actual purchase prices
@@ -477,15 +779,23 @@ const Dashboard = () => {
                     <Typography 
                       variant="h6" 
                       fontWeight="bold" 
-                      color={(overview.this_month.profit || 0) >= 0 ? 'success.main' : 'error.main'}
+                      color={grossProfit >= 0 ? 'success.main' : 'error.main'}
                     >
-                      Br {formatCurrency(overview.this_month.profit || 0)}
+                      Br {formatCurrency(grossProfit)}
                     </Typography>
-                    {overview.this_month.revenue > 0 && (
+                    {thisMonth.revenue > 0 && (
                       <Typography variant="caption" color="text.secondary">
-                        Margin: {((overview.this_month.profit / overview.this_month.revenue) * 100).toFixed(2)}%
+                        Margin: {((grossProfit / thisMonth.revenue) * 100).toFixed(2)}%
                       </Typography>
                     )}
+                  </Grid>
+                  <Grid item xs={6}>
+                    <Typography variant="body2" color="text.secondary">
+                      Expenses
+                    </Typography>
+                    <Typography variant="h6" fontWeight="bold" color="warning.main">
+                      Br {formatCurrency(expenses)}
+                    </Typography>
                   </Grid>
                   <Grid item xs={6}>
                     <Typography variant="body2" color="text.secondary">
@@ -494,17 +804,9 @@ const Dashboard = () => {
                     <Typography 
                       variant="h6" 
                       fontWeight="bold" 
-                      color={(overview.this_month.net_profit || 0) >= 0 ? 'success.main' : 'error.main'}
+                      color={netProfit >= 0 ? 'success.main' : 'error.main'}
                     >
-                      Br {formatCurrency(overview.this_month.net_profit || 0)}
-                    </Typography>
-                  </Grid>
-                  <Grid item xs={6}>
-                    <Typography variant="body2" color="text.secondary">
-                      Expenses
-                    </Typography>
-                    <Typography variant="h6" fontWeight="bold" color="warning.main">
-                      Br {formatCurrency(overview.this_month.expenses || 0)}
+                      Br {formatCurrency(netProfit)}
                     </Typography>
                   </Grid>
                   <Grid item xs={6}>
@@ -512,7 +814,7 @@ const Dashboard = () => {
                       Transactions
                     </Typography>
                     <Typography variant="h6" fontWeight="bold">
-                      {formatNumber(overview.this_month.transactions || 0)}
+                      {formatNumber(thisMonth.transactions || 0)}
                     </Typography>
                   </Grid>
                 </Grid>

@@ -10,12 +10,20 @@ const AuthWrapper = ({ children }) => {
   const navigate = useNavigate();
   const { isAuthenticated, isLoading, user } = useSelector((state) => state.auth);
   const hasCheckedAuth = useRef(false);
+  const checkPromiseRef = useRef(null);
 
-  // Only check auth status once on mount
+  // Only check auth status once on mount (prevent StrictMode double-mounting)
   useEffect(() => {
-    if (!hasCheckedAuth.current) {
+    if (!hasCheckedAuth.current && !checkPromiseRef.current) {
       hasCheckedAuth.current = true;
-    dispatch(checkAuthStatus());
+      // Store the promise to prevent duplicate calls
+      checkPromiseRef.current = dispatch(checkAuthStatus());
+      checkPromiseRef.current.finally(() => {
+        // Clear after a delay to allow remounting if needed
+        setTimeout(() => {
+          checkPromiseRef.current = null;
+        }, 1000);
+      });
     }
   }, [dispatch]);
 

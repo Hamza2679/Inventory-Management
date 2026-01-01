@@ -88,17 +88,31 @@ const Products = () => {
     return typeof id === 'string' ? parseInt(id) : id;
   };
 
+  // Helper function for alphabetical sorting
+  const sortByName = (items) => {
+    return [...items].sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  };
+
+  // Sort products alphabetically
+  const sortedProducts = sortByName(products);
+
   // Helper functions for brand dropdown UI (not for product filtering - backend handles that)
   const getRootCategories = () => {
-    return categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    const rootCats = categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    return sortByName(rootCats);
   };
 
   const getChildren = (parentId) => {
     const parentIdNum = normalizeId(parentId);
-    return categories.filter(cat => {
+    const children = categories.filter(cat => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
     });
+    return sortByName(children);
   };
 
   const getAllDescendants = (categoryId) => {
@@ -135,7 +149,7 @@ const Products = () => {
         ]);
         setCategories(catsData);
         setBrands(brandsData);
-        setAvailableBrands(brandsData); // Initially show all brands
+        setAvailableBrands(sortByName(brandsData)); // Initially show all brands, sorted alphabetically
       } catch (err) {
         if (import.meta.env.DEV) {
           console.error('Error loading categories and brands:', err);
@@ -159,15 +173,15 @@ const Products = () => {
   // Filter available brands based on deepest selected category
   useEffect(() => {
     if (!selectedCategoryId) {
-      // Show all brands when no category is selected
-      setAvailableBrands(brands);
+      // Show all brands when no category is selected, sorted alphabetically
+      setAvailableBrands(sortByName(brands));
       return;
     }
 
     // Get brands for the deepest selected category
     const categoryIdsToMatch = getCategoryIdsToFilter();
     if (!categoryIdsToMatch) {
-      setAvailableBrands(brands);
+      setAvailableBrands(sortByName(brands));
       return;
     }
 
@@ -176,7 +190,8 @@ const Products = () => {
       const brandCategoryId = normalizeId(brand.category_id);
       return categoryIdsToMatch.includes(brandCategoryId);
     });
-    setAvailableBrands(filtered);
+    // Sort filtered brands alphabetically
+    setAvailableBrands(sortByName(filtered));
 
     // Reset selected brand if it doesn't belong to the new category
     if (selectedBrandId) {
@@ -198,7 +213,7 @@ const Products = () => {
       if (productFormData.category_id) {
         try {
           const brandList = await apiService.getBrands(productFormData.category_id);
-          setBrands(brandList);
+          setBrands(sortByName(brandList)); // Sort brands alphabetically
         } catch (err) {
           if (import.meta.env.DEV) {
             console.error('Error loading brands:', err);
@@ -221,8 +236,11 @@ const Products = () => {
       return catParentId === parentIdNum;
     });
     
+    // Sort children alphabetically
+    const sortedChildren = sortByName(children);
+    
     const options = [];
-    children.forEach(category => {
+    sortedChildren.forEach(category => {
       options.push({
         value: category.id,
         label: '  '.repeat(level) + category.name,
@@ -492,10 +510,10 @@ const Products = () => {
         </Card>
       )}
 
-      {!isLoading && !error && products.length > 0 && (
+      {!isLoading && !error && sortedProducts.length > 0 && (
         <Card>
           <List>
-            {products.map((product) => {
+            {sortedProducts.map((product) => {
               const imageUrl = product.image_url || product.imageUrl;
               return (
               <ListItem key={product.id}>

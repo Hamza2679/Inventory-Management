@@ -223,24 +223,36 @@ const Categories = () => {
     return typeof id === 'string' ? parseInt(id) : id;
   };
 
+  // Helper function for alphabetical sorting
+  const sortByName = (items) => {
+    return [...items].sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  };
+
   const getChildren = (parentId) => {
     const parentIdNum = normalizeId(parentId);
-    return flatCategories.filter(cat => {
+    const children = flatCategories.filter(cat => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
     });
+    return sortByName(children);
   };
 
   const getBrandsForCategory = (categoryId) => {
     const categoryIdNum = normalizeId(categoryId);
-    return brands.filter(brand => {
+    const categoryBrands = brands.filter(brand => {
       const brandCategoryId = normalizeId(brand.category_id);
       return brandCategoryId === categoryIdNum;
     });
+    return sortByName(categoryBrands);
   };
 
   const getRootCategories = () => {
-    return flatCategories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    const rootCats = flatCategories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    return sortByName(rootCats);
   };
 
   const getAllDescendants = (categoryId) => {
@@ -939,6 +951,7 @@ const Categories = () => {
       cat.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       cat.description?.toLowerCase().includes(searchTerm.toLowerCase())
     );
+    // Already sorted by getRootCategories, but ensure after filtering
 
     return (
       <Box>
@@ -1108,10 +1121,10 @@ const Categories = () => {
     const children = getChildren(category.id);
     const categoryBrands = getBrandsForCategory(category.id);
     const categoryIdNum = normalizeId(category.id);
-    const categoryProducts = products.filter(p => {
+    const categoryProducts = sortByName(products.filter(p => {
       const pCategoryId = normalizeId(p.category_id);
       return pCategoryId === categoryIdNum && !p.brand_id;
-    });
+    }));
 
     return (
       <Box>
@@ -1224,10 +1237,10 @@ const Categories = () => {
                 const childChildren = getChildren(child.id);
                 const childBrands = getBrandsForCategory(child.id);
                 const childIdNum = normalizeId(child.id);
-                const childProducts = products.filter(p => {
+                const childProducts = sortByName(products.filter(p => {
                   const pCategoryId = normalizeId(p.category_id);
                   return pCategoryId === childIdNum;
-                });
+                }));
                 
                 return (
                   <Grid item xs={12} sm={6} md={4} lg={3} key={child.id}>
@@ -1346,10 +1359,10 @@ const Categories = () => {
             <Grid container spacing={isMobile ? 1.5 : 2}>
               {categoryBrands.map((brand) => {
                 const brandIdNum = normalizeId(brand.id);
-                const brandProducts = products.filter(p => {
+                const brandProducts = sortByName(products.filter(p => {
                   const pBrandId = normalizeId(p.brand_id);
                   return pBrandId === brandIdNum;
-                });
+                }));
                 
                 return (
                   <Grid item xs={12} sm={6} md={4} lg={3} key={brand.id}>
@@ -1456,29 +1469,11 @@ const Categories = () => {
           </Box>
         ) : categoryProducts.length > 0 ? (
           <Box>
-            <Box sx={{ 
-              display: 'flex', 
-              justifyContent: 'space-between', 
-              alignItems: 'center', 
-              mb: 2,
-              flexDirection: isMobile ? 'column' : 'row',
-              gap: isMobile ? 1 : 0,
-              alignItems: isMobile ? 'flex-start' : 'center',
-            }}>
-              <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold">
-                Products ({categoryProducts.length})
-              </Typography>
-              <Button
-                variant="outlined"
-                size="small"
-                onClick={() => handleViewAllProducts(category.id)}
-                fullWidth={isMobile}
-              >
-                View All Products
-              </Button>
-            </Box>
+            <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold" sx={{ mb: 2 }}>
+              Products ({categoryProducts.length})
+            </Typography>
             <Grid container spacing={isMobile ? 1.5 : 2}>
-              {categoryProducts.slice(0, 6).map((product) => {
+              {categoryProducts.map((product) => {
                 const imageUrl = product.image_url || product.imageUrl;
                 return (
                 <Grid item xs={12} sm={6} md={4} lg={3} key={product.id}>
@@ -1550,13 +1545,6 @@ const Categories = () => {
                 );
               })}
             </Grid>
-            {categoryProducts.length > 6 && (
-              <Box sx={{ mt: 2, textAlign: 'center' }}>
-                <Button variant="outlined" onClick={() => handleViewAllProducts(category.id)}>
-                  View All {categoryProducts.length} Products
-                </Button>
-              </Box>
-            )}
           </Box>
         ) : null}
       </Box>
@@ -1568,10 +1556,10 @@ const Categories = () => {
 
     const brand = navigationState.selectedBrand;
     const brandIdNum = normalizeId(brand.id);
-    const brandProducts = products.filter(p => {
+    const brandProducts = sortByName(products.filter(p => {
       const pBrandId = normalizeId(p.brand_id);
       return pBrandId === brandIdNum;
-    });
+    }));
 
     return (
       <Box>
@@ -1632,29 +1620,11 @@ const Categories = () => {
           </Box>
         ) : brandProducts.length > 0 ? (
           <Box>
-            <Box sx={{ 
-              display: 'flex', 
-              justifyContent: 'space-between', 
-              alignItems: 'center', 
-              mb: 2,
-              flexDirection: isMobile ? 'column' : 'row',
-              gap: isMobile ? 1 : 0,
-              alignItems: isMobile ? 'flex-start' : 'center',
-            }}>
-              <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold">
-                Products ({brandProducts.length})
-              </Typography>
-              <Button
-                variant="outlined"
-                size="small"
-                onClick={() => handleViewAllProducts(brand.category_id, brand.id)}
-                fullWidth={isMobile}
-              >
-                View All Products
-              </Button>
-            </Box>
+            <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight="bold" sx={{ mb: 2 }}>
+              Products ({brandProducts.length})
+            </Typography>
             <Grid container spacing={isMobile ? 1.5 : 2}>
-              {brandProducts.slice(0, 12).map((product) => {
+              {brandProducts.map((product) => {
                 const imageUrl = product.image_url || product.imageUrl;
                 return (
                 <Grid item xs={12} sm={6} md={4} lg={3} key={product.id}>
@@ -1726,13 +1696,6 @@ const Categories = () => {
                 );
               })}
             </Grid>
-            {brandProducts.length > 12 && (
-              <Box sx={{ mt: 2, textAlign: 'center' }}>
-                <Button variant="outlined" onClick={() => handleViewAllProducts(brand.category_id, brand.id)}>
-                  View All {brandProducts.length} Products
-                </Button>
-              </Box>
-            )}
           </Box>
         ) : (
           <Card sx={{ p: 4, textAlign: 'center' }}>

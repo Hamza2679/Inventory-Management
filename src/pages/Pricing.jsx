@@ -235,6 +235,18 @@ const Pricing = () => {
     return matchesSearch;
   });
 
+  // Helper function for alphabetical sorting by name
+  const sortByName = (items) => {
+    return [...items].sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  };
+
+  // Sort filtered products alphabetically
+  const sortedProducts = sortByName(filteredProducts);
+
   const handleEditStart = (product) => {
     setEditingId(product.id);
     setEditValue(sellingPrices[product.id] || getCalculatedPrice(product));
@@ -545,7 +557,7 @@ const Pricing = () => {
         <Alert severity="error" sx={{ mb: 2 }}>
           Error loading products. Please try again.
         </Alert>
-      ) : filteredProducts.length === 0 ? (
+      ) : sortedProducts.length === 0 ? (
         <Card sx={{ p: isMobile ? 3 : 4, textAlign: 'center' }}>
           <AttachMoney sx={{ fontSize: isMobile ? 48 : 64, color: 'text.secondary', mb: 2 }} />
           <Typography variant={isMobile ? "subtitle1" : "h6"} color="text.secondary">
@@ -601,7 +613,7 @@ const Pricing = () => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filteredProducts.map((product) => {
+                {sortedProducts.map((product) => {
                   const basePrice = product.price || 0;
                   const calculatedPrice = getCalculatedPrice(product);
                   const currentPrice = sellingPrices[product.id] || calculatedPrice;
@@ -790,7 +802,7 @@ const Pricing = () => {
       )}
 
       {/* Summary Info */}
-      {filteredProducts.length > 0 && (
+      {sortedProducts.length > 0 && (
         <Card sx={{ mt: 3, p: isMobile ? 1.5 : 2 }}>
           <Grid container spacing={isMobile ? 1.5 : 2}>
             <Grid item xs={12} sm={4}>
@@ -798,7 +810,7 @@ const Pricing = () => {
                 Total Products
               </Typography>
               <Typography variant={isMobile ? "h6" : "h6"} fontWeight="bold">
-                {filteredProducts.length}
+                {sortedProducts.length}
               </Typography>
             </Grid>
             <Grid item xs={12} sm={4}>

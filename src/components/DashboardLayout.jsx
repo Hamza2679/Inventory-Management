@@ -49,7 +49,7 @@ import {
   useMediaQuery,
   useTheme
 } from '@mui/material';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useRole } from '../hooks/useRole';
@@ -75,16 +75,41 @@ const DashboardLayout = ({ children }) => {
   const { mode } = useSelector((state) => state.theme);
   const { isOwnerOrAdmin } = useRole();
 
-  // Load activities
+  // Load activities with deduplication and StrictMode protection
+  const hasLoadedActivitiesRef = useRef(false);
+  const activitiesLoadingRef = useRef(false);
+  
   useEffect(() => {
+    // Prevent duplicate calls from React StrictMode
+    if (hasLoadedActivitiesRef.current) {
+      return;
+    }
+    hasLoadedActivitiesRef.current = true;
+
+    // Initial load
     loadActivities();
-    // Refresh activities every 30 seconds
-    const interval = setInterval(loadActivities, 30000);
-    return () => clearInterval(interval);
+    
+    // Refresh activities every 30 seconds (throttled to prevent rate limiting)
+    const interval = setInterval(() => {
+      if (!activitiesLoadingRef.current) {
+        loadActivities();
+      }
+    }, 30000);
+    
+    return () => {
+      clearInterval(interval);
+      hasLoadedActivitiesRef.current = false;
+    };
   }, []);
 
   const loadActivities = async () => {
+    // Prevent concurrent requests
+    if (activitiesLoadingRef.current) {
+      return;
+    }
+    
     try {
+      activitiesLoadingRef.current = true;
       setLoadingActivities(true);
       const data = await apiService.getMyActivities();
       // Sort by created_at descending and take first 10
@@ -104,6 +129,7 @@ const DashboardLayout = ({ children }) => {
       setActivities([]);
     } finally {
       setLoadingActivities(false);
+      activitiesLoadingRef.current = false;
     }
   };
 

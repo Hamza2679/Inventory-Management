@@ -58,7 +58,8 @@ export const checkAuthStatus = createAsyncThunk(
       
       const userData = await Promise.race([profilePromise, timeoutPromise]);
       const user = User.fromJson(userData.user || userData);
-      return user;
+      // Convert User instance to plain object for Redux serialization
+      return user && typeof user.toJson === 'function' ? user.toJson() : user;
     } catch (error) {
       // Only clear tokens if we get a 401 (unauthorized) response
       // Don't clear on network errors or timeouts - user might still be valid

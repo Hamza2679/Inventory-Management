@@ -81,6 +81,7 @@ const Stock = () => {
   const [supplierId, setSupplierId] = useState('');
   const [suppliers, setSuppliers] = useState([]);
   const [dialogError, setDialogError] = useState('');
+  const [isAddingStock, setIsAddingStock] = useState(false);
   
   // Dialog filter states
   const [dialogCategoryPath, setDialogCategoryPath] = useState([]);
@@ -217,13 +218,24 @@ const Stock = () => {
     setSelectedBrandId(''); // Reset brand when category changes
   };
 
+  // Helper function for alphabetical sorting by product name
+  const sortStockByProductName = (items) => {
+    return [...items].sort((a, b) => {
+      const productA = products.find(p => normalizeId(p.id) === normalizeId(a.product_id));
+      const productB = products.find(p => normalizeId(p.id) === normalizeId(b.product_id));
+      const nameA = (productA?.name || '').toLowerCase();
+      const nameB = (productB?.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  };
+
   // Filter stock items by search term and by products that match category/brand filters
   // Use useMemo to recalculate when dependencies change
   const filteredStock = useMemo(() => {
     // Don't filter if products are still loading
     if (productsLoading) return stock;
 
-    return stock.filter((item) => {
+    const filtered = stock.filter((item) => {
       const stockProductId = normalizeId(item.product_id);
       
       // If category or brand filters are selected, check if product exists in filtered products
@@ -253,6 +265,9 @@ const Stock = () => {
         item.location?.toLowerCase().includes(searchTerm.toLowerCase())
       );
     });
+
+    // Sort alphabetically by product name
+    return sortStockByProductName(filtered);
   }, [stock, products, finalCategoryId, selectedBrandId, searchTerm, productsLoading]);
 
   // Dialog helper functions
@@ -387,6 +402,7 @@ const Stock = () => {
       return;
     }
 
+    setIsAddingStock(true);
     try {
       const productId = selectedStock?.product_id || selectedProduct?.id;
       const stockData = {
@@ -425,6 +441,8 @@ const Stock = () => {
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setDialogError(err?.message || 'Failed to add stock');
+    } finally {
+      setIsAddingStock(false);
     }
   };
 
@@ -959,8 +977,14 @@ const Stock = () => {
           >
             Cancel
           </Button>
-          <Button onClick={handleAddStock} variant="contained" color="success">
-            Add Stock
+          <Button 
+            onClick={handleAddStock} 
+            variant="contained" 
+            color="success"
+            disabled={isAddingStock}
+            startIcon={isAddingStock ? <CircularProgress size={20} /> : <AddCircle />}
+          >
+            {isAddingStock ? 'Adding...' : 'Add Stock'}
           </Button>
         </DialogActions>
       </Dialog>

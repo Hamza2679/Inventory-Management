@@ -57,6 +57,18 @@ const Sales = () => {
     );
   });
 
+  // Helper function for alphabetical sorting by product name
+  const sortByProductName = (items) => {
+    return [...items].sort((a, b) => {
+      const nameA = (a.productName || '').toLowerCase();
+      const nameB = (b.productName || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  };
+
+  // Sort filtered sales alphabetically by product name
+  const sortedSales = sortByProductName(filteredSales);
+
   // Calculate profit for a sale
   const calculateProfit = (sale) => {
     const salePrice = parseFloat(sale.salePrice || sale.unitPrice || sale.sale_price || 0);
@@ -175,7 +187,7 @@ const Sales = () => {
         </Box>
       )}
 
-      {!isLoading && filteredSales.length === 0 && (
+      {!isLoading && sortedSales.length === 0 && (
         <Card sx={{ p: 4, textAlign: 'center' }}>
           <ShoppingCart sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
           <Typography variant="h6" color="text.secondary">
@@ -184,10 +196,10 @@ const Sales = () => {
         </Card>
       )}
 
-      {!isLoading && filteredSales.length > 0 && (
+      {!isLoading && sortedSales.length > 0 && (
         <Card>
           <List>
-            {filteredSales.map((sale) => (
+            {sortedSales.map((sale) => (
               <ListItem key={sale.id}>
                 <ListItemAvatar>
                   <Avatar sx={{ bgcolor: sale.isRefunded ? 'error.main' : 'success.main' }}>

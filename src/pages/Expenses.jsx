@@ -119,6 +119,18 @@ const Expenses = () => {
     return matchesSearch;
   });
 
+  // Helper function for alphabetical sorting by description/type
+  const sortByDescription = (items) => {
+    return [...items].sort((a, b) => {
+      const nameA = (a.description || a.type || '').toLowerCase();
+      const nameB = (b.description || b.type || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  };
+
+  // Sort filtered expenses alphabetically
+  const sortedExpenses = sortByDescription(filteredExpenses);
+
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
     setFilters(prev => ({ ...prev, [name]: value }));
@@ -330,7 +342,7 @@ const Expenses = () => {
               Total Count
             </Typography>
             <Typography variant="h4" fontWeight="bold">
-              {filteredExpenses.length}
+              {sortedExpenses.length}
             </Typography>
           </Card>
         </Grid>
@@ -457,7 +469,7 @@ const Expenses = () => {
         </Box>
       )}
 
-      {!isLoading && filteredExpenses.length === 0 && (
+      {!isLoading && sortedExpenses.length === 0 && (
         <Card sx={{ p: 4, textAlign: 'center' }}>
           <AttachMoney sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
           <Typography variant="h6" color="text.secondary">
@@ -468,10 +480,10 @@ const Expenses = () => {
         </Card>
       )}
 
-      {!isLoading && filteredExpenses.length > 0 && (
+      {!isLoading && sortedExpenses.length > 0 && (
         <Card>
           <List>
-            {filteredExpenses.map((expense) => (
+            {sortedExpenses.map((expense) => (
               <ListItem key={expense.id}>
                 <ListItemAvatar>
                   <Avatar sx={{ bgcolor: 'error.main' }}>

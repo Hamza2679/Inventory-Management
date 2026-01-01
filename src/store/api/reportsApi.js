@@ -6,7 +6,14 @@ export const reportsApi = apiSlice.injectEndpoints({
       query: ({ threshold = 5 } = {}) => `/reports/low-stock?threshold=${threshold}`,
     }),
     getStockReport: builder.query({
-      query: () => '/reports/stock',
+      query: ({ low_stock_threshold = null } = {}) => {
+        const params = new URLSearchParams();
+        if (low_stock_threshold !== null && low_stock_threshold !== undefined) {
+          params.append('low_stock_threshold', low_stock_threshold);
+        }
+        const queryString = params.toString();
+        return `/reports/stock${queryString ? `?${queryString}` : ''}`;
+      },
     }),
     getSalesReport: builder.query({
       query: ({ from = null, to = null } = {}) => {

@@ -1,4 +1,4 @@
-import { ArrowBack, Clear, Inventory2, Save } from '@mui/icons-material';
+import { ArrowBack, Add, Clear, Delete, Inventory2, Save } from '@mui/icons-material';
 import {
   Alert,
   Autocomplete,
@@ -8,7 +8,14 @@ import {
   Card,
   CircularProgress,
   Grid,
+  IconButton,
   MenuItem,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   TextField,
   Typography,
 } from '@mui/material';
@@ -24,13 +31,22 @@ const AddSale = () => {
   const navigate = useNavigate();
   const [createSale, { isLoading, error }] = useCreateSaleMutation();
   
-  const [formData, setFormData] = useState({
+  // Sale items array - stores all products in the sale
+  const [saleItems, setSaleItems] = useState([]);
+  
+  // Current item being added (product selection form)
+  const [currentItem, setCurrentItem] = useState({
     product_id: '',
     quantity: '',
     sale_price: '',
+  });
+  
+  // Customer info (shared across all items)
+  const [customerInfo, setCustomerInfo] = useState({
     customer_name: '',
     customer_contact: '',
   });
+  
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [imageModalOpen, setImageModalOpen] = useState(false);
@@ -49,17 +65,19 @@ const AddSale = () => {
     ? selectedCategoryPath[selectedCategoryPath.length - 1] 
     : '';
   
-  // Load filtered products using RTK Query (backend filtering)
-  const { data: products = [], isLoading: productsLoading } = useGetProductsQuery({
-    category_id: selectedCategoryId || undefined,
-    brand_id: selectedBrandId || undefined,
-    include_descendants: true, // default behavior - include nested categories
-  });
-
   // Helper function to normalize IDs
   const normalizeId = (id) => {
     if (!id) return null;
     return typeof id === 'string' ? parseInt(id) : id;
+  };
+
+  // Helper function for alphabetical sorting
+  const sortByName = (items) => {
+    return [...items].sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
   };
 
   // Calculate selling price: use selling_price if available, otherwise calculate as base price × 1.35
@@ -92,17 +110,29 @@ const AddSale = () => {
     }
   };
 
+  // Load filtered products using RTK Query (backend filtering)
+  const { data: products = [], isLoading: productsLoading } = useGetProductsQuery({
+    category_id: selectedCategoryId || undefined,
+    brand_id: selectedBrandId || undefined,
+    include_descendants: true, // default behavior - include nested categories
+  });
+
+  // Sort products alphabetically for the autocomplete
+  const sortedProducts = sortByName(products);
+
   // Helper functions for cascading category selection
   const getRootCategories = () => {
-    return categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    const rootCats = categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    return sortByName(rootCats);
   };
 
   const getChildren = (parentId) => {
     const parentIdNum = normalizeId(parentId);
-    return categories.filter(cat => {
+    const children = categories.filter(cat => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
     });
+    return sortByName(children);
   };
 
   const getAllDescendants = (categoryId) => {
@@ -136,7 +166,7 @@ const AddSale = () => {
         ]);
         setCategories(catsData);
         setBrands(brandsData);
-        setAvailableBrands(brandsData); // Initially show all brands
+        setAvailableBrands(sortByName(brandsData)); // Initially show all brands, sorted alphabetically
       } catch (err) {
         if (import.meta.env.DEV) {
           console.error('Error loading categories and brands:', err);
@@ -160,15 +190,15 @@ const AddSale = () => {
   // Filter available brands based on deepest selected category
   useEffect(() => {
     if (!selectedCategoryId) {
-      // Show all brands when no category is selected
-      setAvailableBrands(brands);
+      // Show all brands when no category is selected, sorted alphabetically
+      setAvailableBrands(sortByName(brands));
       return;
     }
 
     // Get brands for the deepest selected category
     const categoryIdsToMatch = getCategoryIdsToFilter();
     if (!categoryIdsToMatch) {
-      setAvailableBrands(brands);
+      setAvailableBrands(sortByName(brands));
       return;
     }
 
@@ -177,7 +207,8 @@ const AddSale = () => {
       const brandCategoryId = normalizeId(brand.category_id);
       return categoryIdsToMatch.includes(brandCategoryId);
     });
-    setAvailableBrands(filtered);
+    // Sort filtered brands alphabetically
+    setAvailableBrands(sortByName(filtered));
 
     // Reset selected brand if it doesn't belong to the new category
     if (selectedBrandId) {
@@ -199,56 +230,149 @@ const AddSale = () => {
     setSelectedBrandId('');
   };
 
-  const handleChange = (e) => {
+  const handleCurrentItemChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setCurrentItem(prev => ({ ...prev, [name]: value }));
     setErrorMessage('');
+  };
+
+  const handleCustomerInfoChange = (e) => {
+    const { name, value } = e.target;
+    setCustomerInfo(prev => ({ ...prev, [name]: value }));
+    setErrorMessage('');
+  };
+
+  // Add item to sale items list
+  const handleAddItem = () => {
+    setErrorMessage('');
+
+    // Validation
+    if (!currentItem.product_id) {
+      setErrorMessage('Please select a product');
+      return;
+    }
+    if (!currentItem.quantity || parseFloat(currentItem.quantity) <= 0) {
+      setErrorMessage('Quantity must be greater than 0');
+      return;
+    }
+    if (!currentItem.sale_price || parseFloat(currentItem.sale_price) < 0) {
+      setErrorMessage('Sale price must be >= 0');
+      return;
+    }
+
+    // Find the product object
+    const product = sortedProducts.find(p => p.id === parseInt(currentItem.product_id));
+    if (!product) {
+      setErrorMessage('Product not found');
+      return;
+    }
+
+    // Add to sale items
+    const newItem = {
+      product_id: parseInt(currentItem.product_id),
+      product: product,
+      quantity: parseInt(currentItem.quantity),
+      sale_price: Math.round(parseFloat(currentItem.sale_price)),
+    };
+
+    setSaleItems(prev => [...prev, newItem]);
+    
+    // Reset current item form
+    setCurrentItem({
+      product_id: '',
+      quantity: '',
+      sale_price: '',
+    });
+    setSelectedProduct(null);
+  };
+
+  // Remove item from sale items list
+  const handleRemoveItem = (index) => {
+    setSaleItems(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
 
-    // Validation
-    if (!formData.product_id) {
-      setErrorMessage('Please select a product');
-      return;
-    }
-    if (!formData.quantity || parseFloat(formData.quantity) <= 0) {
-      setErrorMessage('Quantity must be greater than 0');
-      return;
-    }
-    if (!formData.sale_price || parseFloat(formData.sale_price) < 0) {
-      setErrorMessage('Sale price must be >= 0');
+    // Validation - must have at least one item
+    if (saleItems.length === 0) {
+      setErrorMessage('Please add at least one product to the sale');
       return;
     }
 
     try {
-      const saleData = {
-        product_id: parseInt(formData.product_id),
-        quantity: parseInt(formData.quantity),
-        sale_price: parseFloat(formData.sale_price),
-      };
+      let saleData;
+
+      // Determine format: single product (backward compatible) or multiple products
+      if (saleItems.length === 1) {
+        // Single product format (backward compatible)
+        saleData = {
+          product_id: saleItems[0].product_id,
+          quantity: saleItems[0].quantity,
+          sale_price: saleItems[0].sale_price,
+        };
+      } else {
+        // Multiple products format
+        saleData = {
+          items: saleItems.map(item => ({
+            product_id: item.product_id,
+            quantity: item.quantity,
+            sale_price: item.sale_price,
+          })),
+        };
+      }
       
       // Only include customer fields if they have values
-      if (formData.customer_name && formData.customer_name.trim()) {
-        saleData.customer_name = formData.customer_name.trim();
+      if (customerInfo.customer_name && customerInfo.customer_name.trim()) {
+        saleData.customer_name = customerInfo.customer_name.trim();
       }
-      if (formData.customer_contact && formData.customer_contact.trim()) {
-        saleData.customer_contact = formData.customer_contact.trim();
+      if (customerInfo.customer_contact && customerInfo.customer_contact.trim()) {
+        saleData.customer_contact = customerInfo.customer_contact.trim();
       }
 
       await createSale(saleData).unwrap();
       navigate('/sales');
     } catch (err) {
-      setErrorMessage(err?.data?.message || err?.message || 'Failed to create sale');
+      // Enhanced error message handling
+      let errorMsg = err?.data?.message || err?.message || 'Failed to create sale';
+      
+      // If error contains details about which product failed, include that
+      if (err?.data?.errors) {
+        const errorDetails = Array.isArray(err.data.errors) 
+          ? err.data.errors.join(', ')
+          : typeof err.data.errors === 'object'
+          ? JSON.stringify(err.data.errors)
+          : err.data.errors;
+        errorMsg = `${errorMsg}${errorDetails ? `: ${errorDetails}` : ''}`;
+      }
+      
+      // If error contains product information, include it
+      if (err?.data?.product_id || err?.data?.product_name) {
+        const productInfo = err.data.product_name || `Product ID: ${err.data.product_id}`;
+        errorMsg = `${errorMsg} (${productInfo})`;
+      }
+      
+      setErrorMessage(errorMsg);
+      
+      // Log full error in development mode for debugging
+      if (import.meta.env.DEV) {
+        console.error('Sale creation error:', err);
+        console.error('Sale data sent:', saleData);
+      }
     }
   };
 
-  // Calculate total (rounded to nearest whole number)
-  const total = formData.quantity && formData.sale_price
-    ? Math.round(parseFloat(formData.quantity) * parseFloat(formData.sale_price))
+  // Calculate subtotal for current item (rounded to nearest whole number)
+  const currentItemSubtotal = currentItem.quantity && currentItem.sale_price
+    ? Math.round(parseFloat(currentItem.quantity) * parseFloat(currentItem.sale_price))
     : 0;
+
+  // Calculate grand total (sum of all items)
+  const grandTotal = saleItems.reduce((sum, item) => {
+    const subtotal = item.quantity * item.sale_price;
+    return sum + subtotal;
+  }, 0);
 
   return (
     <DashboardLayout>
@@ -369,7 +493,7 @@ const AddSale = () => {
             {/* Product Autocomplete */}
             <Grid item xs={12}>
               <Autocomplete
-                options={products}
+                options={sortedProducts}
                 getOptionLabel={(option) => {
                   if (!option) return '';
                   try {
@@ -390,25 +514,13 @@ const AddSale = () => {
                 onChange={(event, newValue) => {
                   setSelectedProduct(newValue);
                   if (newValue) {
-                    try {
-                      const calculatedPrice = calculateSellingPrice(newValue);
-                      setFormData(prev => ({
-                        ...prev,
-                        product_id: newValue.id,
-                        sale_price: calculatedPrice || 0,
-                      }));
-                    } catch (error) {
-                      if (import.meta.env.DEV) {
-                        console.error('Error setting product price:', error);
-                      }
-                      setFormData(prev => ({
-                        ...prev,
-                        product_id: newValue.id,
-                        sale_price: 0,
-                      }));
-                    }
+                    setCurrentItem(prev => ({
+                      ...prev,
+                      product_id: newValue.id,
+                      sale_price: '', // Don't auto-fill, just show as hint
+                    }));
                   } else {
-                    setFormData(prev => ({
+                    setCurrentItem(prev => ({
                       ...prev,
                       product_id: '',
                       sale_price: '',
@@ -462,48 +574,46 @@ const AddSale = () => {
                   <TextField
                     {...params}
                     label="Select Product *"
-                    required
-                    error={!!errorMessage && !formData.product_id}
-                    helperText={productsLoading ? 'Loading products...' : products.length === 0 ? (selectedCategoryId || selectedBrandId ? 'No products found with selected filters' : 'No products available') : ''}
+                    error={!!errorMessage && !currentItem.product_id}
+                    helperText={productsLoading ? 'Loading products...' : sortedProducts.length === 0 ? (selectedCategoryId || selectedBrandId ? 'No products found with selected filters' : 'No products available') : ''}
                   />
                 )}
                 noOptionsText={productsLoading ? 'Loading...' : (selectedCategoryId || selectedBrandId ? 'No products found with selected filters' : 'No products found')}
               />
-              {errorMessage && products.length === 0 && !productsLoading && (
+              {errorMessage && sortedProducts.length === 0 && !productsLoading && (
                 <Alert severity="error" sx={{ mt: 1 }}>
                   {errorMessage}
                 </Alert>
               )}
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid item xs={12} md={4}>
               <TextField
                 fullWidth
                 label="Quantity *"
                 name="quantity"
                 type="number"
-                value={formData.quantity}
-                onChange={handleChange}
-                required
+                value={currentItem.quantity}
+                onChange={handleCurrentItemChange}
                 inputProps={{ min: 1, step: 1 }}
-                error={!!errorMessage && (!formData.quantity || parseFloat(formData.quantity) <= 0)}
+                error={!!errorMessage && (!currentItem.quantity || parseFloat(currentItem.quantity) <= 0)}
               />
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid item xs={12} md={4}>
               <TextField
                 fullWidth
                 label="Sale Price (per unit) *"
                 name="sale_price"
                 type="number"
-                value={formData.sale_price}
+                value={currentItem.sale_price}
                 onChange={(e) => {
                   const value = e.target.value;
                   setErrorMessage('');
                   
                   // If empty, allow it (user might be clearing the field)
                   if (value === '' || value === null || value === undefined) {
-                    setFormData(prev => ({ ...prev, sale_price: '' }));
+                    setCurrentItem(prev => ({ ...prev, sale_price: '' }));
                     return;
                   }
                   
@@ -511,31 +621,165 @@ const AddSale = () => {
                   const numValue = parseFloat(value);
                   if (!isNaN(numValue)) {
                     const rounded = Math.round(numValue);
-                    setFormData(prev => ({ ...prev, sale_price: rounded }));
+                    setCurrentItem(prev => ({ ...prev, sale_price: rounded }));
                   } else {
                     // Invalid input, keep previous value
                     return;
                   }
                 }}
-                required
                 inputProps={{ min: 0, step: 1 }}
-                error={!!errorMessage && (!formData.sale_price || parseFloat(formData.sale_price) < 0)}
+                error={!!errorMessage && (!currentItem.sale_price || parseFloat(currentItem.sale_price) < 0)}
                 InputProps={{
                   startAdornment: <Typography sx={{ mr: 1 }}>Br</Typography>,
                 }}
-                helperText="Price will be rounded to nearest whole number"
+                placeholder={selectedProduct ? `Suggested: Br ${calculateSellingPrice(selectedProduct)}` : 'Enter sale price'}
+                helperText={selectedProduct 
+                  ? `Suggested price: Br ${calculateSellingPrice(selectedProduct)} (will be rounded to nearest whole number)`
+                  : 'Price will be rounded to nearest whole number'}
               />
             </Grid>
 
+            <Grid item xs={12} md={4}>
+              <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+                <Button
+                  variant="contained"
+                  startIcon={<Add />}
+                  onClick={handleAddItem}
+                  fullWidth
+                  sx={{ height: '56px' }}
+                >
+                  Add to Sale
+                </Button>
+              </Box>
+            </Grid>
+
+            {/* Current Item Subtotal */}
+            {currentItem.product_id && currentItem.quantity && currentItem.sale_price && (
+              <Grid item xs={12}>
+                <Card sx={{ p: 2, bgcolor: 'info.light', color: 'info.contrastText' }}>
+                  <Typography variant="body1" fontWeight="medium">
+                    Current Item Subtotal: Br {currentItemSubtotal}
+                  </Typography>
+                  <Typography variant="body2">
+                    {currentItem.quantity || 0} × Br {currentItem.sale_price ? (isNaN(parseFloat(currentItem.sale_price)) ? 0 : Math.round(parseFloat(currentItem.sale_price))) : 0} = Br {currentItemSubtotal}
+                  </Typography>
+                </Card>
+              </Grid>
+            )}
+            
+            {/* Show suggested price hint when product and quantity are selected but price is not entered */}
+            {currentItem.product_id && currentItem.quantity && !currentItem.sale_price && selectedProduct && (
+              <Grid item xs={12}>
+                <Card sx={{ p: 2, bgcolor: 'info.light', color: 'info.contrastText' }}>
+                  <Typography variant="body2">
+                    Suggested price: Br {calculateSellingPrice(selectedProduct)} per unit
+                  </Typography>
+                  <Typography variant="body2" sx={{ mt: 0.5 }}>
+                    Enter the sale price above to see the subtotal
+                  </Typography>
+                </Card>
+              </Grid>
+            )}
+
+            {/* Sale Items Table */}
+            {saleItems.length > 0 && (
+              <Grid item xs={12}>
+                <Card sx={{ p: 2 }}>
+                  <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>
+                    Sale Items ({saleItems.length})
+                  </Typography>
+                  <TableContainer>
+                    <Table>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>Product</TableCell>
+                          <TableCell align="right">Quantity</TableCell>
+                          <TableCell align="right">Unit Price</TableCell>
+                          <TableCell align="right">Subtotal</TableCell>
+                          <TableCell align="center">Action</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {saleItems.map((item, index) => {
+                          const subtotal = item.quantity * item.sale_price;
+                          const imageUrl = item.product?.image_url || item.product?.imageUrl;
+                          return (
+                            <TableRow key={index}>
+                              <TableCell>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                                  {imageUrl ? (
+                                    <Avatar
+                                      src={imageUrl}
+                                      sx={{ width: 40, height: 40, cursor: 'pointer' }}
+                                      variant="rounded"
+                                      onClick={() => {
+                                        setSelectedImage(imageUrl);
+                                        setSelectedImageProductName(item.product?.name || 'Unknown Product');
+                                        setImageModalOpen(true);
+                                      }}
+                                    />
+                                  ) : (
+                                    <Avatar sx={{ bgcolor: 'primary.main', width: 40, height: 40 }}>
+                                      <Inventory2 />
+                                    </Avatar>
+                                  )}
+                                  <Box>
+                                    <Typography variant="body1" fontWeight="medium">
+                                      {item.product?.name || 'Unknown Product'}
+                                    </Typography>
+                                    {item.product?.category_name && (
+                                      <Typography variant="body2" color="text.secondary">
+                                        {item.product.category_name}
+                                      </Typography>
+                                    )}
+                                  </Box>
+                                </Box>
+                              </TableCell>
+                              <TableCell align="right">{item.quantity}</TableCell>
+                              <TableCell align="right">Br {item.sale_price}</TableCell>
+                              <TableCell align="right">
+                                <Typography variant="body1" fontWeight="medium">
+                                  Br {subtotal}
+                                </Typography>
+                              </TableCell>
+                              <TableCell align="center">
+                                <IconButton
+                                  color="error"
+                                  size="small"
+                                  onClick={() => handleRemoveItem(index)}
+                                >
+                                  <Delete />
+                                </IconButton>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                </Card>
+              </Grid>
+            )}
+
+            {/* Grand Total */}
+            {saleItems.length > 0 && (
+              <Grid item xs={12}>
+                <Card sx={{ p: 2, bgcolor: 'primary.light', color: 'primary.contrastText' }}>
+                  <Typography variant="h6" fontWeight="bold">
+                    Grand Total: Br {grandTotal}
+                  </Typography>
+                  <Typography variant="body2">
+                    {saleItems.length} item{saleItems.length !== 1 ? 's' : ''} • Total: Br {grandTotal}
+                  </Typography>
+                </Card>
+              </Grid>
+            )}
+
+            {/* Customer Information */}
             <Grid item xs={12}>
-              <Card sx={{ p: 2, bgcolor: 'primary.light', color: 'primary.contrastText' }}>
-                <Typography variant="h6" fontWeight="bold">
-                  Total: Br {total}
-                </Typography>
-                <Typography variant="body2">
-                  {formData.quantity || 0} × Br {formData.sale_price ? (isNaN(parseFloat(formData.sale_price)) ? 0 : Math.round(parseFloat(formData.sale_price))) : 0} = Br {total}
-                </Typography>
-              </Card>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>
+                Customer Information (Optional)
+              </Typography>
             </Grid>
 
             <Grid item xs={12} md={6}>
@@ -543,8 +787,8 @@ const AddSale = () => {
                 fullWidth
                 label="Customer Name (Optional)"
                 name="customer_name"
-                value={formData.customer_name}
-                onChange={handleChange}
+                value={customerInfo.customer_name}
+                onChange={handleCustomerInfoChange}
                 helperText="Leave blank if customer information is not available"
               />
             </Grid>
@@ -554,8 +798,8 @@ const AddSale = () => {
                 fullWidth
                 label="Customer Contact (Optional)"
                 name="customer_contact"
-                value={formData.customer_contact}
-                onChange={handleChange}
+                value={customerInfo.customer_contact}
+                onChange={handleCustomerInfoChange}
                 placeholder="Email or phone number"
                 helperText="Leave blank if customer information is not available"
               />

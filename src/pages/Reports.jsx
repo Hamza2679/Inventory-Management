@@ -29,8 +29,15 @@ import {
   ListItemAvatar,
   ListItemText,
   MenuItem,
+  Paper,
   Select,
   Switch,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   TextField,
   Typography
 } from '@mui/material';
@@ -39,11 +46,15 @@ import DashboardLayout from '../components/DashboardLayout';
 import RoleGuard from '../components/RoleGuard';
 import { UserRole } from '../models/User';
 import apiService from '../services/api';
-import { useGetLowStockReportQuery } from '../store/api/reportsApi';
+import { useGetLowStockReportQuery, useGetStockReportQuery } from '../store/api/reportsApi';
 import { useGetUsersQuery } from '../store/api/usersApi';
 
 const Reports = () => {
   const { data: lowStockProducts = [] } = useGetLowStockReportQuery({ threshold: 5 });
+  const [stockThreshold, setStockThreshold] = useState(10);
+  const { data: stockReportData, isLoading: stockReportLoading, error: stockReportError } = useGetStockReportQuery({ 
+    low_stock_threshold: stockThreshold 
+  });
   const { data: users = [] } = useGetUsersQuery();
   const [exportPeriod, setExportPeriod] = useState('monthly');
   const [exporting, setExporting] = useState(null);
@@ -195,7 +206,7 @@ const Reports = () => {
         ]);
         setCategories(catsData);
         setBrands(brandsData);
-        setAvailableBrands(brandsData);
+        setAvailableBrands(sortByName(brandsData));
       } catch (err) {
         if (import.meta.env.DEV) {
           console.error('Error loading categories and brands:', err);
@@ -211,16 +222,36 @@ const Reports = () => {
     return typeof id === 'string' ? parseInt(id) : id;
   };
 
+  // Helper function for alphabetical sorting
+  const sortByName = (items) => {
+    return [...items].sort((a, b) => {
+      const nameA = (a.name || '').toLowerCase();
+      const nameB = (b.name || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  };
+
+  // Helper function for sorting users (by name, then email)
+  const sortUsers = (users) => {
+    return [...users].sort((a, b) => {
+      const nameA = (a.name || a.email || '').toLowerCase();
+      const nameB = (b.name || b.email || '').toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  };
+
   const getRootCategories = () => {
-    return categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    const rootCats = categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    return sortByName(rootCats);
   };
 
   const getChildren = (parentId) => {
     const parentIdNum = normalizeId(parentId);
-    return categories.filter(cat => {
+    const children = categories.filter(cat => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
     });
+    return sortByName(children);
   };
 
   const selectedCategoryId = selectedCategoryPath.length > 0 
@@ -230,7 +261,7 @@ const Reports = () => {
   // Filter available brands based on selected category
   useEffect(() => {
     if (!selectedCategoryId) {
-      setAvailableBrands(brands);
+      setAvailableBrands(sortByName(brands));
       return;
     }
 
@@ -239,7 +270,7 @@ const Reports = () => {
       const brandCategoryId = normalizeId(brand.category_id);
       return brandCategoryId === categoryIdNum;
     });
-    setAvailableBrands(filtered);
+    setAvailableBrands(sortByName(filtered));
 
     // Reset brand selection if it doesn't belong to the new category
     if (selectedBrandId) {
@@ -265,18 +296,18 @@ const Reports = () => {
     setSelectedBrandIds([]);
   };
 
-  // Expense types
+  // Expense types (sorted alphabetically)
   const expenseTypes = [
-    'Transportation',
-    'Rental',
     'HR',
-    'Utilities',
+    'Insurance',
+    'Maintenance',
     'Marketing',
     'Office Supplies',
-    'Maintenance',
-    'Insurance',
-    'Taxes',
     'Other',
+    'Rental',
+    'Taxes',
+    'Transportation',
+    'Utilities',
   ];
 
   const handleOpenFilterDialog = (reportType) => {
@@ -823,6 +854,212 @@ const Reports = () => {
         </Grid>
       </Grid>
 
+      {/* Stock Report Section */}
+      <Grid container spacing={3} sx={{ mt: 2 }}>
+        <Grid item xs={12}>
+          <Card>
+            <CardContent>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+                <Typography variant="h6" fontWeight="bold">
+                  Stock Report
+                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                  <TextField
+                    size="small"
+                    type="number"
+                    label="Low Stock Threshold"
+                    value={stockThreshold}
+                    onChange={(e) => setStockThreshold(parseInt(e.target.value) || 10)}
+                    inputProps={{ min: 1 }}
+                    sx={{ width: 150 }}
+                  />
+                </Box>
+              </Box>
+
+              {stockReportLoading ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+                  <CircularProgress />
+                </Box>
+              ) : stockReportError ? (
+                <Alert severity="error">
+                  Failed to load stock report: {stockReportError?.message || 'Unknown error'}
+                </Alert>
+              ) : !stockReportData ? (
+                <Box sx={{ textAlign: 'center', p: 4 }}>
+                  <Typography color="text.secondary">No stock data available</Typography>
+                </Box>
+              ) : (
+                <>
+                  {/* Summary Cards */}
+                  <Grid container spacing={2} sx={{ mb: 3 }}>
+                    <Grid item xs={12} sm={6} md={3}>
+                      <Card sx={{ bgcolor: 'background.paper', boxShadow: 2 }}>
+                        <CardContent>
+                          <Typography variant="body2" color="text.secondary" gutterBottom>
+                            Total Products
+                          </Typography>
+                          <Typography variant="h5" fontWeight="bold">
+                            {stockReportData.summary?.total_products || 0}
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    </Grid>
+                    <Grid item xs={12} sm={6} md={3}>
+                      <Card sx={{ bgcolor: 'background.paper', boxShadow: 2 }}>
+                        <CardContent>
+                          <Typography variant="body2" color="text.secondary" gutterBottom>
+                            Total Quantity
+                          </Typography>
+                          <Typography variant="h5" fontWeight="bold">
+                            {stockReportData.summary?.total_quantity || 0}
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    </Grid>
+                    <Grid item xs={12} sm={6} md={3}>
+                      <Card sx={{ bgcolor: 'background.paper', boxShadow: 2 }}>
+                        <CardContent>
+                          <Typography variant="body2" color="text.secondary" gutterBottom>
+                            Total FIFO Value
+                          </Typography>
+                          <Typography variant="h5" fontWeight="bold">
+                            {stockReportData.summary?.total_fifo_value?.toLocaleString() || 0} birr
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    </Grid>
+                    <Grid item xs={12} sm={6} md={3}>
+                      <Card sx={{ bgcolor: 'background.paper', boxShadow: 2, borderLeft: '4px solid', borderColor: 'error.main' }}>
+                        <CardContent>
+                          <Typography variant="body2" color="text.secondary" gutterBottom>
+                            Low Stock Items
+                          </Typography>
+                          <Typography variant="h5" fontWeight="bold" color="error.main">
+                            {stockReportData.summary?.low_stock_count || 0}
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    </Grid>
+                  </Grid>
+
+                  {/* Categories */}
+                  {stockReportData.categories && stockReportData.categories.length > 0 ? (
+                    <Box>
+                      {stockReportData.categories.map((category) => (
+                        <Card key={category.name || category.path} sx={{ mb: 3 }}>
+                          <Box
+                            sx={{
+                              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                              color: 'white',
+                              p: 2,
+                              borderRadius: '4px 4px 0 0',
+                            }}
+                          >
+                            <Typography variant="h6" fontWeight="bold" gutterBottom>
+                              {category.path || category.name}
+                            </Typography>
+                            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 1 }}>
+                              <Typography variant="body2">
+                                <strong>Total:</strong> {category.totals?.quantity || 0} items
+                              </Typography>
+                              <Typography variant="body2">
+                                <strong>Value:</strong> {category.totals?.fifo_value?.toLocaleString() || 0} birr
+                              </Typography>
+                              {category.totals?.low_stock_count > 0 && (
+                                <Typography variant="body2" sx={{ color: '#fee2e2' }}>
+                                  <strong>Low Stock:</strong> {category.totals.low_stock_count} items
+                                </Typography>
+                              )}
+                            </Box>
+                          </Box>
+                          <TableContainer component={Paper} variant="outlined">
+                            <Table>
+                              <TableHead>
+                                <TableRow>
+                                  <TableCell><strong>Product</strong></TableCell>
+                                  <TableCell><strong>Brand</strong></TableCell>
+                                  <TableCell align="right"><strong>Quantity</strong></TableCell>
+                                  <TableCell align="right"><strong>FIFO Value</strong></TableCell>
+                                  <TableCell align="center"><strong>Status</strong></TableCell>
+                                </TableRow>
+                              </TableHead>
+                              <TableBody>
+                                {category.products && category.products.length > 0 ? (
+                                  category.products.map((product, index) => {
+                                    const isOutOfStock = product.quantity === 0;
+                                    const isLowStock = product.is_low_stock === true;
+                                    const uniqueKey = `${category.name || category.path || 'category'}-${product.id || index}-${product.sku || ''}`;
+                                    
+                                    return (
+                                      <TableRow
+                                        key={uniqueKey}
+                                        sx={{
+                                          ...(isOutOfStock && {
+                                            bgcolor: '#f3f4f6',
+                                            color: '#9ca3af',
+                                            '& td': {
+                                              textDecoration: 'line-through',
+                                            },
+                                          }),
+                                          ...(isLowStock && !isOutOfStock && {
+                                            bgcolor: '#fee2e2',
+                                            color: '#dc2626',
+                                            fontWeight: 'bold',
+                                          }),
+                                          ...(!isLowStock && !isOutOfStock && {
+                                            bgcolor: 'white',
+                                          }),
+                                        }}
+                                      >
+                                        <TableCell>{product.name}</TableCell>
+                                        <TableCell>
+                                          {product.brand_name ? (
+                                            <Chip label={product.brand_name} size="small" variant="outlined" />
+                                          ) : (
+                                            '-'
+                                          )}
+                                        </TableCell>
+                                        <TableCell align="right">{product.quantity}</TableCell>
+                                        <TableCell align="right">
+                                          {product.fifo_value?.toLocaleString() || 0} birr
+                                        </TableCell>
+                                        <TableCell align="center">
+                                          {isOutOfStock ? (
+                                            <Chip label="Out" size="small" color="default" />
+                                          ) : isLowStock ? (
+                                            <Chip label="Low" size="small" color="error" />
+                                          ) : (
+                                            <Chip label="OK" size="small" color="success" />
+                                          )}
+                                        </TableCell>
+                                      </TableRow>
+                                    );
+                                  })
+                                ) : (
+                                  <TableRow>
+                                    <TableCell colSpan={5} align="center">
+                                      <Typography color="text.secondary">No products in this category</Typography>
+                                    </TableCell>
+                                  </TableRow>
+                                )}
+                              </TableBody>
+                            </Table>
+                          </TableContainer>
+                        </Card>
+                      ))}
+                    </Box>
+                  ) : (
+                    <Box sx={{ textAlign: 'center', p: 4 }}>
+                      <Typography color="text.secondary">No categories found</Typography>
+                    </Box>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+      </Grid>
+
       {/* Filter Dialog */}
       <Dialog open={filterDialogOpen} onClose={handleCloseFilterDialog} maxWidth="md" fullWidth>
         <DialogTitle>
@@ -1005,7 +1242,7 @@ const Reports = () => {
                   onChange={(e) => setEmployeeId(e.target.value)}
                 >
                   <MenuItem value="">All Employees</MenuItem>
-                  {users.filter(u => u.role === 'employee' || u.role === 'EMPLOYEE').map((user) => (
+                  {sortUsers(users.filter(u => u.role === 'employee' || u.role === 'EMPLOYEE')).map((user) => (
                     <MenuItem key={user.id} value={user.id}>
                       {user.name || user.email}
                     </MenuItem>
@@ -1042,7 +1279,7 @@ const Reports = () => {
                     onChange={(e) => setCreatedBy(e.target.value)}
                   >
                     <MenuItem value="">All Users</MenuItem>
-                    {users.map((user) => (
+                    {sortUsers(users).map((user) => (
                       <MenuItem key={user.id} value={user.id}>
                         {user.name || user.email}
                       </MenuItem>
