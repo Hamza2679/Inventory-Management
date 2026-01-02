@@ -1,6 +1,7 @@
 import {
   AddShoppingCart,
   CheckCircle,
+  Clear,
   DateRange,
   Search,
   ShoppingCart,
@@ -39,6 +40,11 @@ const Sales = () => {
   const { data: salesData, isLoading } = useGetSalesQuery();
   const [refundSale, { isLoading: isRefunding }] = useRefundSaleMutation();
   
+  // Date filter state
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [dateFilterOpen, setDateFilterOpen] = useState(false);
+  
   // Refund dialog state
   const [refundDialogOpen, setRefundDialogOpen] = useState(false);
   const [selectedSale, setSelectedSale] = useState(null);
@@ -50,24 +56,61 @@ const Sales = () => {
 
   const sales = salesData?.data || [];
 
+  // Filter sales by search term and date range
   const filteredSales = sales.filter((sale) => {
-    return (
+    // Search filter
+    const matchesSearch = 
       sale.productName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      sale.customerName?.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+      sale.customerName?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    if (!matchesSearch) return false;
+    
+    // Date filter
+    if (fromDate || toDate) {
+      const saleDate = sale.saleDate || sale.createdAt;
+      if (!saleDate) return false; // Exclude sales without dates if filtering
+      
+      const saleDateObj = saleDate instanceof Date ? saleDate : new Date(saleDate);
+      const fromDateObj = fromDate ? new Date(fromDate) : null;
+      const toDateObj = toDate ? new Date(toDate) : null;
+      
+      // Set time to start of day for fromDate and end of day for toDate
+      if (fromDateObj) {
+        fromDateObj.setHours(0, 0, 0, 0);
+      }
+      if (toDateObj) {
+        toDateObj.setHours(23, 59, 59, 999);
+      }
+      saleDateObj.setHours(0, 0, 0, 0);
+      
+      if (fromDateObj && saleDateObj < fromDateObj) return false;
+      if (toDateObj && saleDateObj > toDateObj) return false;
+    }
+    
+    return true;
   });
 
-  // Helper function for alphabetical sorting by product name
-  const sortByProductName = (items) => {
+  // Helper function for sorting by sale date (newest first)
+  const sortBySaleDate = (items) => {
     return [...items].sort((a, b) => {
-      const nameA = (a.productName || '').toLowerCase();
-      const nameB = (b.productName || '').toLowerCase();
-      return nameA.localeCompare(nameB);
+      const dateA = a.saleDate || a.createdAt;
+      const dateB = b.saleDate || b.createdAt;
+      
+      // Handle null/undefined dates - put them at the end
+      if (!dateA && !dateB) return 0;
+      if (!dateA) return 1;
+      if (!dateB) return -1;
+      
+      const dateAObj = dateA instanceof Date ? dateA : new Date(dateA);
+      const dateBObj = dateB instanceof Date ? dateB : new Date(dateB);
+      
+      // Sort in descending order (newest first)
+      return dateBObj - dateAObj;
     });
   };
 
-  // Sort filtered sales alphabetically by product name
-  const sortedSales = sortByProductName(filteredSales);
+  // Apply date filtering first, then sort by date
+  const sortedSales = sortBySaleDate(filteredSales);
 
   // Calculate profit for a sale
   const calculateProfit = (sale) => {
@@ -171,14 +214,80 @@ const Sales = () => {
           <Grid item xs={12} md={4}>
             <Button
               fullWidth
-              variant="outlined"
+              variant={dateFilterOpen || fromDate || toDate ? "contained" : "outlined"}
               startIcon={<DateRange />}
+              onClick={() => setDateFilterOpen(!dateFilterOpen)}
               sx={{ height: '56px' }}
             >
               Filter by Date
             </Button>
           </Grid>
         </Grid>
+        
+        {/* Date Filter Section */}
+        {dateFilterOpen && (
+          <Box sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
+            <Grid container spacing={2} alignItems="center">
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  type="date"
+                  label="From Date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <TextField
+                  fullWidth
+                  type="date"
+                  label="To Date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                />
+              </Grid>
+              <Grid item xs={12} md={4}>
+                <Button
+                  fullWidth
+                  variant="outlined"
+                  startIcon={<Clear />}
+                  onClick={() => {
+                    setFromDate('');
+                    setToDate('');
+                  }}
+                  disabled={!fromDate && !toDate}
+                  sx={{ height: '56px' }}
+                >
+                  Clear Dates
+                </Button>
+              </Grid>
+            </Grid>
+          </Box>
+        )}
+        
+        {/* Show active date filters as chips */}
+        {(fromDate || toDate) && !dateFilterOpen && (
+          <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            {fromDate && (
+              <Chip
+                label={`From: ${fromDate}`}
+                onDelete={() => setFromDate('')}
+                color="primary"
+                variant="outlined"
+              />
+            )}
+            {toDate && (
+              <Chip
+                label={`To: ${toDate}`}
+                onDelete={() => setToDate('')}
+                color="primary"
+                variant="outlined"
+              />
+            )}
+          </Box>
+        )}
       </Card>
 
       {isLoading && (
