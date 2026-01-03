@@ -44,10 +44,12 @@ import {
 import React, { useEffect, useState } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
 import RoleGuard from '../components/RoleGuard';
+import EthiopianDatePicker from '../components/EthiopianDatePicker';
 import { UserRole } from '../models/User';
 import apiService from '../services/api';
 import { useGetLowStockReportQuery, useGetStockReportQuery } from '../store/api/reportsApi';
 import { useGetUsersQuery } from '../store/api/usersApi';
+import { ethiopianToGregorianString, formatEthiopianDateDisplay, parseEthiopianDateISO } from '../utils/ethiopianDate';
 
 const Reports = () => {
   const { data: lowStockProducts = [] } = useGetLowStockReportQuery({ threshold: 5 });
@@ -418,18 +420,49 @@ const Reports = () => {
       filters.product_ids = savedFilters.productIds.trim();
     }
 
-    // Date range - only add if they have values
+    // Date range - convert Ethiopian dates to Gregorian before sending to API
     if (savedFilters.fromDate && savedFilters.fromDate !== '') {
-      filters.from = savedFilters.fromDate;
+      const gregDate = ethiopianToGregorianString(savedFilters.fromDate);
+      if (gregDate) {
+        // Validate the converted date is reasonable (between 1900 and 2100)
+        const year = parseInt(gregDate.split('-')[0], 10);
+        if (year >= 1900 && year <= 2100) {
+          filters.from = gregDate;
+        } else if (import.meta.env.DEV) {
+          console.warn('Invalid converted date for fromDate:', gregDate, 'from Ethiopian:', savedFilters.fromDate);
+        }
+      } else if (import.meta.env.DEV) {
+        console.warn('Failed to convert fromDate:', savedFilters.fromDate);
+      }
     }
     if (savedFilters.toDate && savedFilters.toDate !== '') {
-      filters.to = savedFilters.toDate;
+      const gregDate = ethiopianToGregorianString(savedFilters.toDate);
+      if (gregDate) {
+        const year = parseInt(gregDate.split('-')[0], 10);
+        if (year >= 1900 && year <= 2100) {
+          filters.to = gregDate;
+        } else if (import.meta.env.DEV) {
+          console.warn('Invalid converted date for toDate:', gregDate, 'from Ethiopian:', savedFilters.toDate);
+        }
+      } else if (import.meta.env.DEV) {
+        console.warn('Failed to convert toDate:', savedFilters.toDate);
+      }
     }
     if (savedFilters.period && savedFilters.period !== '') {
       filters.period = savedFilters.period;
     }
     if (savedFilters.date && savedFilters.date !== '') {
-      filters.date = savedFilters.date;
+      const gregDate = ethiopianToGregorianString(savedFilters.date);
+      if (gregDate) {
+        const year = parseInt(gregDate.split('-')[0], 10);
+        if (year >= 1900 && year <= 2100) {
+          filters.date = gregDate;
+        } else if (import.meta.env.DEV) {
+          console.warn('Invalid converted date for date:', gregDate, 'from Ethiopian:', savedFilters.date);
+        }
+      } else if (import.meta.env.DEV) {
+        console.warn('Failed to convert date:', savedFilters.date);
+      }
     }
 
     // Report-specific filters
@@ -620,20 +653,28 @@ const Reports = () => {
                         }}
                       />
                     )}
-                    {filters.fromDate && (
-                      <Chip
-                        label={`From: ${filters.fromDate}`}
-                        size="small"
-                        onDelete={() => handleRemoveFilter(type, 'fromDate')}
-                      />
-                    )}
-                    {filters.toDate && (
-                      <Chip
-                        label={`To: ${filters.toDate}`}
-                        size="small"
-                        onDelete={() => handleRemoveFilter(type, 'toDate')}
-                      />
-                    )}
+                    {filters.fromDate && (() => {
+                      const parsed = parseEthiopianDateISO(filters.fromDate);
+                      const displayText = parsed ? formatEthiopianDateDisplay(parsed.year, parsed.month, parsed.day) : filters.fromDate;
+                      return (
+                        <Chip
+                          label={`From: ${displayText}`}
+                          size="small"
+                          onDelete={() => handleRemoveFilter(type, 'fromDate')}
+                        />
+                      );
+                    })()}
+                    {filters.toDate && (() => {
+                      const parsed = parseEthiopianDateISO(filters.toDate);
+                      const displayText = parsed ? formatEthiopianDateDisplay(parsed.year, parsed.month, parsed.day) : filters.toDate;
+                      return (
+                        <Chip
+                          label={`To: ${displayText}`}
+                          size="small"
+                          onDelete={() => handleRemoveFilter(type, 'toDate')}
+                        />
+                      );
+                    })()}
                     {filters.period && (
                       <Chip
                         label={`Period: ${filters.period}`}
@@ -1176,23 +1217,17 @@ const Reports = () => {
 
             {/* Date Range Filters */}
             <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                type="date"
+              <EthiopianDatePicker
                 label="From Date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                InputLabelProps={{ shrink: true }}
               />
             </Grid>
             <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                type="date"
+              <EthiopianDatePicker
                 label="To Date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                InputLabelProps={{ shrink: true }}
               />
             </Grid>
 
@@ -1217,15 +1252,14 @@ const Reports = () => {
                 </Grid>
                 {period && (
                   <Grid item xs={12} md={6}>
-                    <TextField
-                      fullWidth
-                      type="date"
+                    <EthiopianDatePicker
                       label="Reference Date"
                       value={date}
                       onChange={(e) => setDate(e.target.value)}
-                      InputLabelProps={{ shrink: true }}
-                      helperText="Date to calculate period from"
                     />
+                    <Box sx={{ mt: 0.5, fontSize: '0.75rem', color: 'text.secondary' }}>
+                      Date to calculate period from
+                    </Box>
                   </Grid>
                 )}
               </>

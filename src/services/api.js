@@ -12,6 +12,7 @@ import {
   setIsRefreshing,
   setTokens,
 } from '../utils/tokenRefresh';
+import { ethiopianToGregorianString } from '../utils/ethiopianDate';
 
 class ApiService {
   constructor() {
@@ -808,21 +809,15 @@ class ApiService {
   async getSalesReport({ from = null, to = null } = {}) {
     try {
       const params = {};
-      if (from) params.from = from;
-      if (to) params.to = to;
-
-      const response = await this.axios.get('/reports/sales', { params });
-      return response.data;
-    } catch (error) {
-      throw this._handleError(error);
-    }
-  }
-
-  async getSalesReport({ from = null, to = null } = {}) {
-    try {
-      const params = {};
-      if (from) params.from = from;
-      if (to) params.to = to;
+      // Convert Ethiopian dates to Gregorian if needed (safety check)
+      if (from) {
+        const gregDate = ethiopianToGregorianString(from);
+        params.from = gregDate || from;
+      }
+      if (to) {
+        const gregDate = ethiopianToGregorianString(to);
+        params.to = gregDate || to;
+      }
 
       const response = await this.axios.get('/reports/sales', { params });
       return response.data;
@@ -841,6 +836,7 @@ class ApiService {
       if (filters.brand_ids) params.brand_ids = filters.brand_ids;
       if (filters.product_ids) params.product_ids = filters.product_ids;
       if (filters.employee_id) params.employee_id = filters.employee_id;
+      // Dates are already converted to Gregorian in buildFilterObject, so use them directly
       if (filters.from) params.from = filters.from;
       if (filters.to) params.to = filters.to;
       if (filters.date) params.date = filters.date;
@@ -863,6 +859,7 @@ class ApiService {
       if (filters.period) params.period = filters.period;
       if (filters.expense_type) params.expense_type = filters.expense_type;
       if (filters.created_by) params.created_by = filters.created_by;
+      // Dates are already converted to Gregorian in buildFilterObject, so use them directly
       if (filters.from) params.from = filters.from;
       if (filters.to) params.to = filters.to;
       if (filters.date) params.date = filters.date;
@@ -887,6 +884,7 @@ class ApiService {
       if (filters.brand_ids) params.brand_ids = filters.brand_ids;
       if (filters.product_ids) params.product_ids = filters.product_ids;
       if (filters.employee_id) params.employee_id = filters.employee_id;
+      // Dates are already converted to Gregorian in buildFilterObject, so use them directly
       if (filters.from) params.from = filters.from;
       if (filters.to) params.to = filters.to;
       if (filters.date) params.date = filters.date;
@@ -1018,8 +1016,15 @@ class ApiService {
   async getExpenses({ startDate = null, endDate = null, type = null, frequency = null } = {}) {
     try {
       const params = {};
-      if (startDate) params.startDate = startDate;
-      if (endDate) params.endDate = endDate;
+      // Convert Ethiopian dates to Gregorian if needed (safety check)
+      if (startDate) {
+        const gregDate = ethiopianToGregorianString(startDate);
+        params.startDate = gregDate || startDate;
+      }
+      if (endDate) {
+        const gregDate = ethiopianToGregorianString(endDate);
+        params.endDate = gregDate || endDate;
+      }
       if (type) params.type = type;
       if (frequency) params.frequency = frequency;
 

@@ -32,7 +32,9 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
 import DateDisplay from '../components/DateDisplay';
+import EthiopianDatePicker from '../components/EthiopianDatePicker';
 import { useGetSalesQuery, useRefundSaleMutation } from '../store/api/salesApi';
+import { ethiopianToGregorianString, formatEthiopianDateDisplay, parseEthiopianDateISO } from '../utils/ethiopianDate';
 
 const Sales = () => {
   const navigate = useNavigate();
@@ -40,7 +42,7 @@ const Sales = () => {
   const { data: salesData, isLoading } = useGetSalesQuery();
   const [refundSale, { isLoading: isRefunding }] = useRefundSaleMutation();
   
-  // Date filter state
+  // Date filter state (Ethiopian dates in YYYY-MM-DD format)
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [dateFilterOpen, setDateFilterOpen] = useState(false);
@@ -65,22 +67,33 @@ const Sales = () => {
     
     if (!matchesSearch) return false;
     
-    // Date filter
+    // Date filter (convert Ethiopian dates to Gregorian for comparison)
     if (fromDate || toDate) {
       const saleDate = sale.saleDate || sale.createdAt;
       if (!saleDate) return false; // Exclude sales without dates if filtering
       
       const saleDateObj = saleDate instanceof Date ? saleDate : new Date(saleDate);
-      const fromDateObj = fromDate ? new Date(fromDate) : null;
-      const toDateObj = toDate ? new Date(toDate) : null;
       
-      // Set time to start of day for fromDate and end of day for toDate
-      if (fromDateObj) {
-        fromDateObj.setHours(0, 0, 0, 0);
+      // Convert Ethiopian filter dates to Gregorian for comparison
+      let fromDateObj = null;
+      let toDateObj = null;
+      
+      if (fromDate) {
+        const gregFromDate = ethiopianToGregorianString(fromDate);
+        if (gregFromDate) {
+          fromDateObj = new Date(gregFromDate);
+          fromDateObj.setHours(0, 0, 0, 0);
+        }
       }
-      if (toDateObj) {
-        toDateObj.setHours(23, 59, 59, 999);
+      
+      if (toDate) {
+        const gregToDate = ethiopianToGregorianString(toDate);
+        if (gregToDate) {
+          toDateObj = new Date(gregToDate);
+          toDateObj.setHours(23, 59, 59, 999);
+        }
       }
+      
       saleDateObj.setHours(0, 0, 0, 0);
       
       if (fromDateObj && saleDateObj < fromDateObj) return false;
@@ -227,30 +240,23 @@ const Sales = () => {
         {/* Date Filter Section */}
         {dateFilterOpen && (
           <Box sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-            <Grid container spacing={2} alignItems="center">
-              <Grid item xs={12} md={4}>
-                <TextField
-                  fullWidth
-                  type="date"
+            <Grid container spacing={2} alignItems="flex-start">
+              <Grid item xs={12} md={6}>
+                <EthiopianDatePicker
                   label="From Date"
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
                 />
               </Grid>
-              <Grid item xs={12} md={4}>
-                <TextField
-                  fullWidth
-                  type="date"
+              <Grid item xs={12} md={6}>
+                <EthiopianDatePicker
                   label="To Date"
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
                 />
               </Grid>
-              <Grid item xs={12} md={4}>
+              <Grid item xs={12}>
                 <Button
-                  fullWidth
                   variant="outlined"
                   startIcon={<Clear />}
                   onClick={() => {
@@ -258,7 +264,6 @@ const Sales = () => {
                     setToDate('');
                   }}
                   disabled={!fromDate && !toDate}
-                  sx={{ height: '56px' }}
                 >
                   Clear Dates
                 </Button>
@@ -270,22 +275,30 @@ const Sales = () => {
         {/* Show active date filters as chips */}
         {(fromDate || toDate) && !dateFilterOpen && (
           <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-            {fromDate && (
-              <Chip
-                label={`From: ${fromDate}`}
-                onDelete={() => setFromDate('')}
-                color="primary"
-                variant="outlined"
-              />
-            )}
-            {toDate && (
-              <Chip
-                label={`To: ${toDate}`}
-                onDelete={() => setToDate('')}
-                color="primary"
-                variant="outlined"
-              />
-            )}
+            {fromDate && (() => {
+              const parsed = parseEthiopianDateISO(fromDate);
+              const displayText = parsed ? formatEthiopianDateDisplay(parsed.year, parsed.month, parsed.day) : fromDate;
+              return (
+                <Chip
+                  label={`From: ${displayText}`}
+                  onDelete={() => setFromDate('')}
+                  color="primary"
+                  variant="outlined"
+                />
+              );
+            })()}
+            {toDate && (() => {
+              const parsed = parseEthiopianDateISO(toDate);
+              const displayText = parsed ? formatEthiopianDateDisplay(parsed.year, parsed.month, parsed.day) : toDate;
+              return (
+                <Chip
+                  label={`To: ${displayText}`}
+                  onDelete={() => setToDate('')}
+                  color="primary"
+                  variant="outlined"
+                />
+              );
+            })()}
           </Box>
         )}
       </Card>

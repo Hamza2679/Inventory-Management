@@ -32,8 +32,10 @@ import {
 import React, { useEffect, useState } from 'react';
 import DashboardLayout from '../components/DashboardLayout';
 import DateDisplay from '../components/DateDisplay';
+import EthiopianDatePicker from '../components/EthiopianDatePicker';
 import { Expense } from '../models/Expense';
 import apiService from '../services/api';
+import { ethiopianToGregorianString, gregorianToEthiopianString, formatEthiopianDateDisplay, parseEthiopianDateISO } from '../utils/ethiopianDate';
 
 const Expenses = () => {
   const [expenses, setExpenses] = useState([]);
@@ -94,8 +96,15 @@ const Expenses = () => {
     try {
       setIsLoading(true);
       const params = {};
-      if (filters.startDate) params.startDate = filters.startDate;
-      if (filters.endDate) params.endDate = filters.endDate;
+      // Convert Ethiopian dates to Gregorian before sending to API
+      if (filters.startDate) {
+        const gregDate = ethiopianToGregorianString(filters.startDate);
+        if (gregDate) params.startDate = gregDate;
+      }
+      if (filters.endDate) {
+        const gregDate = ethiopianToGregorianString(filters.endDate);
+        if (gregDate) params.endDate = gregDate;
+      }
       if (filters.type) params.type = filters.type;
       if (filters.frequency) params.frequency = filters.frequency;
 
@@ -148,12 +157,14 @@ const Expenses = () => {
   const handleOpenAddExpense = () => {
     setExpenseDialogMode('add');
     setSelectedExpense(null);
+    // Set default to today's Ethiopian date
+    const todayEth = gregorianToEthiopianString(new Date().toISOString().split('T')[0]);
     setExpenseFormData({
       amount: '',
       type: '',
       description: '',
       frequency: '',
-      expense_date: new Date().toISOString().split('T')[0],
+      expense_date: todayEth || '',
     });
     setExpenseError('');
     setExpenseDialogOpen(true);
@@ -162,14 +173,22 @@ const Expenses = () => {
   const handleOpenEditExpense = (expense) => {
     setExpenseDialogMode('edit');
     setSelectedExpense(expense);
+    // Convert Gregorian expense_date to Ethiopian for the form
+    let expenseDateEth = '';
+    if (expense.expense_date) {
+      const gregDate = new Date(expense.expense_date).toISOString().split('T')[0];
+      expenseDateEth = gregorianToEthiopianString(gregDate) || '';
+    }
+    if (!expenseDateEth) {
+      const todayEth = gregorianToEthiopianString(new Date().toISOString().split('T')[0]);
+      expenseDateEth = todayEth || '';
+    }
     setExpenseFormData({
       amount: expense.amount || '',
       type: expense.type || '',
       description: expense.description || '',
       frequency: expense.frequency || '',
-      expense_date: expense.expense_date
-        ? new Date(expense.expense_date).toISOString().split('T')[0]
-        : new Date().toISOString().split('T')[0],
+      expense_date: expenseDateEth,
     });
     setExpenseError('');
     setExpenseDialogOpen(true);
@@ -198,11 +217,18 @@ const Expenses = () => {
     }
 
     try {
+      // Convert Ethiopian date to Gregorian before sending to API
+      const gregExpenseDate = ethiopianToGregorianString(expenseFormData.expense_date);
+      if (!gregExpenseDate) {
+        setExpenseError('Invalid date selected');
+        return;
+      }
+
       // Build expense data object - API expects 'expense_type' not 'type'
       const expenseData = {
         expense_type: expenseFormData.type.trim(),
         amount: parseFloat(expenseFormData.amount),
-        expense_date: expenseFormData.expense_date,
+        expense_date: gregExpenseDate,
       };
 
       // Add optional fields only if they have values
@@ -399,25 +425,17 @@ const Expenses = () => {
         {showFilters && (
           <Grid container spacing={2} sx={{ mt: 2 }}>
             <Grid item xs={12} md={3}>
-              <TextField
-                fullWidth
+              <EthiopianDatePicker
                 label="Start Date"
-                type="date"
-                name="startDate"
                 value={filters.startDate}
-                onChange={handleFilterChange}
-                InputLabelProps={{ shrink: true }}
+                onChange={(e) => handleFilterChange({ target: { name: 'startDate', value: e.target.value } })}
               />
             </Grid>
             <Grid item xs={12} md={3}>
-              <TextField
-                fullWidth
+              <EthiopianDatePicker
                 label="End Date"
-                type="date"
-                name="endDate"
                 value={filters.endDate}
-                onChange={handleFilterChange}
-                InputLabelProps={{ shrink: true }}
+                onChange={(e) => handleFilterChange({ target: { name: 'endDate', value: e.target.value } })}
               />
             </Grid>
             <Grid item xs={12} md={3}>
@@ -587,15 +605,11 @@ const Expenses = () => {
               </TextField>
             </Grid>
             <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
+              <EthiopianDatePicker
                 label="Date *"
-                name="expense_date"
-                type="date"
                 value={expenseFormData.expense_date}
-                onChange={handleExpenseChange}
+                onChange={(e) => handleExpenseChange({ target: { name: 'expense_date', value: e.target.value } })}
                 required
-                InputLabelProps={{ shrink: true }}
               />
             </Grid>
             <Grid item xs={12} md={6}>
