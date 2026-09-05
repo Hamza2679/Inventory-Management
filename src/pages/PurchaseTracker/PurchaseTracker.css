@@ -1,0 +1,151 @@
+.purchase-tracker-page {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-bottom: 32px;
+}
+
+.tracker-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 28px;
+  padding: 28px;
+  border: 1px solid rgba(12, 199, 232, 0.2);
+  border-radius: 20px;
+  background: linear-gradient(120deg, rgba(12, 199, 232, 0.12), rgba(16, 185, 129, 0.08));
+}
+
+.tracker-hero-actions {
+  flex-shrink: 0;
+}
+
+.tracker-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.tracker-summary-card {
+  border-top: 3px solid var(--tracker-accent);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.tracker-summary-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
+}
+
+.tracker-toolbar,
+.tracker-history-panel {
+  margin-bottom: 20px;
+  border: 1px solid rgba(128, 128, 128, 0.16);
+}
+
+.tracker-loading {
+  min-height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tracker-items-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.tracker-item-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(128, 128, 128, 0.14);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.tracker-item-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(12, 199, 232, 0.5);
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.12);
+}
+
+.tracker-item-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.tracker-item-metrics > div {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(128, 128, 128, 0.08);
+}
+
+.tracker-metric-value {
+  font-weight: 800 !important;
+  overflow-wrap: anywhere;
+}
+
+.tracker-metric-label {
+  color: rgba(128, 128, 128, 0.9);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tracker-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.tracker-history-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.18);
+}
+
+.tracker-history-row:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 700px) {
+  .tracker-hero {
+    flex-direction: column;
+    padding: 20px;
+  }
+
+  .tracker-hero-actions {
+    width: 100%;
+  }
+
+  .tracker-hero-actions > button {
+    width: 100%;
+  }
+
+  .tracker-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tracker-items-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tracker-history-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .tracker-item-metrics {
+    grid-template-columns: 1fr;
+  }
+}

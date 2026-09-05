@@ -51,6 +51,13 @@ class ApiService {
       async (error) => {
         const originalRequest = error.config;
 
+        const debugRequest = {
+          method: originalRequest?.method?.toUpperCase(),
+          endpoint: originalRequest?.url,
+          retry: Boolean(originalRequest?._retry),
+          timestamp: new Date().toISOString(),
+        };
+
         // Handle rate limiting (429) - don't retry automatically
         if (error.response?.status === 429) {
           const retryAfter = error.response.headers['retry-after'] || error.response.headers['Retry-After'];
@@ -77,12 +84,15 @@ class ApiService {
 
         // Handle 401 - token refresh
         if (error.response?.status === 401 && !originalRequest._retry) {
+          logger.debug('[PURCHASE-DEBUG]', 'AUTH REPLAY DETECTED', { ...debugRequest, status: 401 });
           if (getIsRefreshing()) {
+            logger.debug('[PURCHASE-DEBUG]', 'AUTH REPLAY QUEUED', debugRequest);
             // Queue this request to retry after refresh
             return new Promise((resolve, reject) => {
               queueFailedRequest(
                 (token) => {
                   originalRequest.headers.Authorization = `Bearer ${token}`;
+                  logger.debug('[PURCHASE-DEBUG]', 'AUTH REPLAY SENT', { ...debugRequest, timestamp: new Date().toISOString() });
                   resolve(this.axios(originalRequest));
                 },
                 (err) => reject(err)
@@ -94,11 +104,18 @@ class ApiService {
           setIsRefreshing(true);
 
           try {
+            logger.debug('[PURCHASE-DEBUG]', 'AUTH REFRESH START', debugRequest);
             const newToken = await refreshAccessToken();
             processRefreshQueue(null, newToken);
             originalRequest.headers.Authorization = `Bearer ${newToken}`;
+            logger.debug('[PURCHASE-DEBUG]', 'AUTH REPLAY SENT', { ...debugRequest, retry: true, timestamp: new Date().toISOString() });
             return this.axios(originalRequest);
           } catch (refreshError) {
+            logger.error('[PURCHASE-DEBUG]', 'AUTH REFRESH ERROR', {
+              ...debugRequest,
+              error: { name: refreshError.name, message: refreshError.message, status: refreshError.response?.status },
+              timestamp: new Date().toISOString(),
+            });
             processRefreshQueue(refreshError, null);
             clearTokens();
             window.location.href = '/login';

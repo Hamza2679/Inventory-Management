@@ -13,6 +13,7 @@ import Login from './pages/Login';
 import Pricing from './pages/Pricing';
 import Products from './pages/Products';
 import Profile from './pages/Profile';
+import PurchaseTracker from './pages/PurchaseTracker/PurchaseTracker';
 import RegisterBusiness from './pages/RegisterBusiness';
 import Reports from './pages/Reports';
 import ResetPassword from './pages/ResetPassword';
@@ -147,6 +148,14 @@ const App = () => {
         element={
           <AuthWrapper>
             <Profile />
+          </AuthWrapper>
+        }
+      />
+      <Route
+        path="/purchase-tracker"
+        element={
+          <AuthWrapper>
+            <PurchaseTracker />
           </AuthWrapper>
         }
       />

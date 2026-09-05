@@ -11,6 +11,7 @@ import {
   ExpandMore,
   History,
   Inventory2,
+  LocalShipping,
   LightMode,
   Logout,
   People,
@@ -140,6 +141,7 @@ const DashboardLayout = ({ children }) => {
     { label: 'Pricing', icon: PriceCheck, path: '/pricing' }, // All users can view, but only owner/admin can edit
     { label: 'Categories', icon: Category, path: '/categories' },
     { label: 'Stock', icon: Warehouse, path: '/stock' },
+    { label: 'Purchase Tracker', icon: LocalShipping, path: '/purchase-tracker' },
     { label: 'Sales', icon: ShoppingCart, path: '/sales' },
     { label: 'Expenses', icon: Receipt, path: '/expenses' },
     // Users - Owner/Admin only
