@@ -48,7 +48,7 @@ const logDebug = (...args) => logger.debug('[PURCHASE-DEBUG]', ...args);
 const logDebugError = (...args) => logger.error('[PURCHASE-DEBUG]', ...args);
 const formatNumber = (value) => Number(value || 0).toLocaleString();
 const formatDate = (value) => value ? new Date(value).toLocaleString() : 'Unknown date';
-const getLatestPurchasePrice = (item) => item.latestPurchasePrice ?? item.purchasePrice ?? item.unitPrice ?? item.latest_purchase_price ?? item.unit_price;
+const getLatestPurchasePrice = (item) => item.latestPurchasePrice ?? item.purchasePrice ?? item.purchase_price ?? item.unitPrice ?? item.latest_purchase_price ?? item.unit_price;
 
 const stockStatus = (quantity) => {
   if (Number(quantity) === 0) return { label: 'Out of stock', color: 'error' };
