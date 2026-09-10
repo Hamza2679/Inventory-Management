@@ -7,6 +7,7 @@ export class Expense {
     frequency,
     expense_date,
     created_by,
+    created_by_name,
     createdAt,
     updatedAt,
     // Ethiopian calendar fields
@@ -20,6 +21,7 @@ export class Expense {
     this.frequency = frequency;
     this.expense_date = expense_date;
     this.created_by = created_by;
+    this.created_by_name = created_by_name;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
     // Ethiopian calendar fields
@@ -31,11 +33,12 @@ export class Expense {
     return new Expense({
       id: json.id || json._id,
       amount: typeof json.amount === 'number' ? json.amount : parseFloat(json.amount || 0),
-      type: json.type,
+      type: json.expense_type || json.type,
       description: json.description || null,
       frequency: json.frequency || null,
       expense_date: json.expense_date ? new Date(json.expense_date) : (json.expenseDate ? new Date(json.expenseDate) : new Date()),
       created_by: json.created_by || json.createdBy || null,
+      created_by_name: json.created_by_name || json.createdByName || null,
       createdAt: json.created_at ? new Date(json.created_at) : (json.createdAt ? new Date(json.createdAt) : new Date()),
       updatedAt: json.updated_at ? new Date(json.updatedAt) : (json.updatedAt ? new Date(json.updatedAt) : new Date()),
       // Ethiopian calendar fields

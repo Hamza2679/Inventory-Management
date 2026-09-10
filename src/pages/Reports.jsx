@@ -571,11 +571,23 @@ const Reports = () => {
 
       apiService.downloadBlob(blob, filename);
     } catch (err) {
+      let responseMessage = err?.response?.data?.message;
+      const responseData = err?.response?.data;
+
+      if (!responseMessage && responseData instanceof Blob) {
+        try {
+          const parsedResponse = JSON.parse(await responseData.text());
+          responseMessage = parsedResponse?.message || parsedResponse?.error;
+        } catch {
+          responseMessage = '';
+        }
+      }
+
       // Handle 404 for empty reports
       if (err?.response?.status === 404) {
-        setExportError(err?.response?.data?.message || `No data available for ${reportType} report with selected filters. Try adjusting your filters or enable "Allow Empty Reports" in filter options.`);
+        setExportError(responseMessage || `No data available for ${reportType} report with selected filters. Try adjusting your filters or enable "Allow Empty Reports" in filter options.`);
       } else {
-        setExportError(err?.message || `Failed to export ${reportType} report`);
+        setExportError(responseMessage || err?.message || `Failed to export ${reportType} report`);
       }
       if (import.meta.env.DEV) {
         console.error('Export error:', err);

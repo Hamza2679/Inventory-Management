@@ -128,17 +128,15 @@ const Expenses = () => {
     return matchesSearch;
   });
 
-  // Helper function for alphabetical sorting by description/type
-  const sortByDescription = (items) => {
-    return [...items].sort((a, b) => {
-      const nameA = (a.description || a.type || '').toLowerCase();
-      const nameB = (b.description || b.type || '').toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
+  // Helper function for sorting by expense date, newest first
+  const sortByExpenseDate = (items) => {
+    return [...items].sort(
+      (a, b) => new Date(b.expense_date) - new Date(a.expense_date)
+    );
   };
 
-  // Sort filtered expenses alphabetically
-  const sortedExpenses = sortByDescription(filteredExpenses);
+  // Sort filtered expenses newest first
+  const sortedExpenses = sortByExpenseDate(filteredExpenses);
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;

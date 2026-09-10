@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { AppConstants } from '../utils/constants';
 import logger from '../utils/logger';
+import { ethiopianToGregorianString } from '../utils/ethiopianDate';
 import {
   clearTokens,
   getAccessToken,
@@ -12,7 +13,6 @@ import {
   setIsRefreshing,
   setTokens,
 } from '../utils/tokenRefresh';
-import { ethiopianToGregorianString } from '../utils/ethiopianDate';
 
 class ApiService {
   constructor() {
@@ -209,25 +209,35 @@ class ApiService {
         }
       }
 
+      const createHandledError = (errorMessage) => {
+        const handledError = new Error(errorMessage);
+        handledError.status = statusCode;
+        handledError.response = {
+          status: statusCode,
+          data,
+        };
+        return handledError;
+      };
+
       switch (statusCode) {
         case 400:
-          throw new Error(isProduction ? message : `Bad request: ${message}`);
+          throw createHandledError(isProduction ? message : `Bad request: ${message}`);
         case 401:
-          throw new Error(isProduction ? message : `Unauthorized: ${message}`);
+          throw createHandledError(isProduction ? message : `Unauthorized: ${message}`);
         case 403:
-          throw new Error(isProduction ? message : `Forbidden: ${message}`);
+          throw createHandledError(isProduction ? message : `Forbidden: ${message}`);
         case 404:
-          throw new Error(isProduction ? message : `Not found: ${message}`);
+          throw createHandledError(isProduction ? message : `Not found: ${message}`);
         case 409:
-          throw new Error(isProduction ? message : `Conflict: ${message}`);
+          throw createHandledError(isProduction ? message : `Conflict: ${message}`);
         case 422:
-          throw new Error(isProduction ? message : `Validation error: ${message}`);
+          throw createHandledError(isProduction ? message : `Validation error: ${message}`);
         case 429:
-          throw new Error(isProduction ? message : `Rate limit: ${message}`);
+          throw createHandledError(isProduction ? message : `Rate limit: ${message}`);
         case 500:
-          throw new Error(isProduction ? message : `Server error: ${message}`);
+          throw createHandledError(isProduction ? message : `Server error: ${message}`);
         default:
-          throw new Error(isProduction ? message : `Error ${statusCode}: ${message}`);
+          throw createHandledError(isProduction ? message : `Error ${statusCode}: ${message}`);
       }
     } else {
       throw new Error(isProduction ? 'Network error. Please check your connection.' : `Network error: ${error.message}`);
@@ -1033,16 +1043,9 @@ class ApiService {
   async getExpenses({ startDate = null, endDate = null, type = null, frequency = null } = {}) {
     try {
       const params = {};
-      // Convert Ethiopian dates to Gregorian if needed (safety check)
-      if (startDate) {
-        const gregDate = ethiopianToGregorianString(startDate);
-        params.startDate = gregDate || startDate;
-      }
-      if (endDate) {
-        const gregDate = ethiopianToGregorianString(endDate);
-        params.endDate = gregDate || endDate;
-      }
-      if (type) params.type = type;
+      if (startDate) params.start_date = startDate;
+      if (endDate) params.end_date = endDate;
+      if (type) params.expense_type = type;
       if (frequency) params.frequency = frequency;
 
       const response = await this.axios.get('/expenses', { params });
