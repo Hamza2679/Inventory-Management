@@ -38,6 +38,7 @@ import {
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
+import { sortByLabel } from '../utils/sorting';
 import ImageModal from '../components/ImageModal';
 import apiService from '../services/api';
 import { AppConstants } from '../utils/constants';
@@ -223,14 +224,7 @@ const Categories = () => {
     return typeof id === 'string' ? parseInt(id) : id;
   };
 
-  // Helper function for alphabetical sorting
-  const sortByName = (items) => {
-    return [...items].sort((a, b) => {
-      const nameA = (a.name || '').toLowerCase();
-      const nameB = (b.name || '').toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
-  };
+  const sortByName = sortByLabel;
 
   const getChildren = (parentId) => {
     const parentIdNum = normalizeId(parentId);

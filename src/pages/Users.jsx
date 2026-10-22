@@ -30,6 +30,7 @@ import {
   Person,
 } from '@mui/icons-material';
 import DashboardLayout from '../components/DashboardLayout';
+import { sortByLabel } from '../utils/sorting';
 import {
   useGetUsersQuery,
   useDeleteUserMutation,
@@ -50,17 +51,7 @@ const Users = () => {
   const [deleteUser] = useDeleteUserMutation();
   const [updateUser, { isLoading: isUpdating }] = useUpdateUserMutation();
 
-  // Helper function for alphabetical sorting by name
-  const sortByName = (items) => {
-    return [...items].sort((a, b) => {
-      const nameA = (a.name || '').toLowerCase();
-      const nameB = (b.name || '').toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
-  };
-
-  // Sort users alphabetically by name
-  const sortedUsers = sortByName(users);
+  const sortedUsers = sortByLabel(users);
 
   const handleDeleteClick = (user) => {
     setSelectedUser(user);

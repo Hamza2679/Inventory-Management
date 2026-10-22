@@ -40,6 +40,7 @@ import { useGetProductsQuery, useDeleteProductMutation, useUpdateProductMutation
 import { AppConstants } from '../utils/constants';
 import apiService from '../services/api';
 import { validateImageFile, sanitizeFilename } from '../utils/fileValidation';
+import { sortByLabel } from '../utils/sorting';
 
 const Products = () => {
   const navigate = useNavigate();
@@ -88,22 +89,12 @@ const Products = () => {
     return typeof id === 'string' ? parseInt(id) : id;
   };
 
-  // Helper function for alphabetical sorting
-  const sortByName = (items) => {
-    return [...items].sort((a, b) => {
-      const nameA = (a.name || '').toLowerCase();
-      const nameB = (b.name || '').toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
-  };
-
-  // Sort products alphabetically
-  const sortedProducts = sortByName(products);
+  const sortedProducts = sortByLabel(products);
 
   // Helper functions for brand dropdown UI (not for product filtering - backend handles that)
   const getRootCategories = () => {
     const rootCats = categories.filter(cat => !cat.parent_id || cat.parent_id === null);
-    return sortByName(rootCats);
+    return sortByLabel(rootCats);
   };
 
   const getChildren = (parentId) => {
@@ -112,7 +103,7 @@ const Products = () => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
     });
-    return sortByName(children);
+    return sortByLabel(children);
   };
 
   const getAllDescendants = (categoryId) => {
@@ -149,7 +140,7 @@ const Products = () => {
         ]);
         setCategories(catsData);
         setBrands(brandsData);
-        setAvailableBrands(sortByName(brandsData)); // Initially show all brands, sorted alphabetically
+        setAvailableBrands(sortByLabel(brandsData));
       } catch (err) {
         if (import.meta.env.DEV) {
           console.error('Error loading categories and brands:', err);
@@ -174,14 +165,14 @@ const Products = () => {
   useEffect(() => {
     if (!selectedCategoryId) {
       // Show all brands when no category is selected, sorted alphabetically
-      setAvailableBrands(sortByName(brands));
+      setAvailableBrands(sortByLabel(brands));
       return;
     }
 
     // Get brands for the deepest selected category
     const categoryIdsToMatch = getCategoryIdsToFilter();
     if (!categoryIdsToMatch) {
-      setAvailableBrands(sortByName(brands));
+      setAvailableBrands(sortByLabel(brands));
       return;
     }
 
@@ -191,7 +182,7 @@ const Products = () => {
       return categoryIdsToMatch.includes(brandCategoryId);
     });
     // Sort filtered brands alphabetically
-    setAvailableBrands(sortByName(filtered));
+    setAvailableBrands(sortByLabel(filtered));
 
     // Reset selected brand if it doesn't belong to the new category
     if (selectedBrandId) {
@@ -213,7 +204,7 @@ const Products = () => {
       if (productFormData.category_id) {
         try {
           const brandList = await apiService.getBrands(productFormData.category_id);
-          setBrands(sortByName(brandList)); // Sort brands alphabetically
+          setBrands(sortByLabel(brandList));
         } catch (err) {
           if (import.meta.env.DEV) {
             console.error('Error loading brands:', err);
@@ -237,7 +228,7 @@ const Products = () => {
     });
     
     // Sort children alphabetically
-    const sortedChildren = sortByName(children);
+    const sortedChildren = sortByLabel(children);
     
     const options = [];
     sortedChildren.forEach(category => {
@@ -678,7 +669,7 @@ const Products = () => {
                 onChange={handleProductChange}
               >
                 <MenuItem value="">Select Unit</MenuItem>
-                {AppConstants.PRODUCT_UNITS.map((unit) => (
+                {sortByLabel(AppConstants.PRODUCT_UNITS).map((unit) => (
                   <MenuItem key={unit} value={unit}>
                     {unit}
                   </MenuItem>

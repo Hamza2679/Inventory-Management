@@ -40,6 +40,7 @@ import ImageModal from '../components/ImageModal';
 import { useRole } from '../hooks/useRole';
 import apiService from '../services/api';
 import { useGetProductsQuery, useUpdateProductMutation } from '../store/api/productsApi';
+import { sortByLabel } from '../utils/sorting';
 
 const Pricing = () => {
   const theme = useTheme();
@@ -140,15 +141,15 @@ const Pricing = () => {
 
   // Helper functions for cascading category selection
   const getRootCategories = () => {
-    return categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    return sortByLabel(categories.filter(cat => !cat.parent_id || cat.parent_id === null));
   };
 
   const getChildren = (parentId) => {
     const parentIdNum = normalizeId(parentId);
-    return categories.filter(cat => {
+    return sortByLabel(categories.filter(cat => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
-    });
+    }));
   };
 
   // Helper functions for brand filtering
@@ -177,14 +178,14 @@ const Pricing = () => {
   useEffect(() => {
     if (!finalCategoryId) {
       // Show all brands when no category is selected
-      setAvailableBrands(brands);
+      setAvailableBrands(sortByLabel(brands));
       return;
     }
 
     // Get brands for the deepest selected category
     const categoryIdsToMatch = getCategoryIdsToFilter();
     if (!categoryIdsToMatch) {
-      setAvailableBrands(brands);
+      setAvailableBrands(sortByLabel(brands));
       return;
     }
 
@@ -193,7 +194,7 @@ const Pricing = () => {
       const brandCategoryId = normalizeId(brand.category_id);
       return categoryIdsToMatch.includes(brandCategoryId);
     });
-    setAvailableBrands(filtered);
+    setAvailableBrands(sortByLabel(filtered));
 
     // Reset selected brand if it doesn't belong to the new category
     if (selectedBrandId) {
@@ -235,17 +236,7 @@ const Pricing = () => {
     return matchesSearch;
   });
 
-  // Helper function for alphabetical sorting by name
-  const sortByName = (items) => {
-    return [...items].sort((a, b) => {
-      const nameA = (a.name || '').toLowerCase();
-      const nameB = (b.name || '').toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
-  };
-
-  // Sort filtered products alphabetically
-  const sortedProducts = sortByName(filteredProducts);
+  const sortedProducts = sortByLabel(filteredProducts);
 
   const handleEditStart = (product) => {
     setEditingId(product.id);

@@ -55,9 +55,49 @@ function isGregorianLeapYear(year) {
  * Ethiopian leap years occur when the corresponding Gregorian year is a leap year
  */
 function isEthiopianLeapYear(ethYear) {
-  // Ethiopian year + 7-8 ≈ Gregorian year
-  const gregYear = ethYear + 7;
-  return isGregorianLeapYear(gregYear);
+  return ethYear % 4 === 3;
+}
+
+const ETHIOPIAN_EPOCH_JDN = 1724220;
+
+function ethiopianToJdn(year, month, day) {
+  return ETHIOPIAN_EPOCH_JDN +
+    365 * (year - 1) +
+    Math.floor(year / 4) +
+    30 * (month - 1) +
+    day;
+}
+
+function gregorianToJdn(year, month, day) {
+  const adjustedMonth = month <= 2 ? month + 12 : month;
+  const adjustedYear = month <= 2 ? year - 1 : year;
+
+  return day +
+    Math.floor((153 * (adjustedMonth - 3) + 2) / 5) +
+    365 * adjustedYear +
+    Math.floor(adjustedYear / 4) -
+    Math.floor(adjustedYear / 100) +
+    Math.floor(adjustedYear / 400) +
+    1721119;
+}
+
+function jdnToGregorian(jdn) {
+  const shiftedJdn = jdn + 32044;
+  const quadricent = Math.floor(shiftedJdn / 146097);
+  const dayOfQuadricent = shiftedJdn % 146097;
+  const cent = Math.floor(dayOfQuadricent / 36524);
+  const dayOfCent = dayOfQuadricent % 36524;
+  const quad = Math.floor(dayOfCent / 1461);
+  const dayOfQuad = dayOfCent % 1461;
+  const yearOfQuad = Math.floor(dayOfQuad / 365);
+  const year = quadricent * 400 + cent * 100 + quad * 4 + yearOfQuad - 4800;
+  const dayOfYear = dayOfQuad % 365;
+  const month = Math.floor((5 * dayOfYear + 2) / 153);
+  const day = dayOfYear - Math.floor((153 * month + 2) / 5) + 1;
+  const gregorianMonth = month + 3 - 12 * Math.floor(month / 10);
+  const gregorianYear = year + Math.floor(month / 10);
+
+  return { year: gregorianYear, month: gregorianMonth, day };
 }
 
 /**
@@ -102,56 +142,11 @@ export function gregorianToEthiopian(gregorianDate) {
       throw new Error('Invalid day');
     }
 
-  // Calculate days since January 1, 1 AD (Julian day number approximation)
-  // Ethiopian calendar starts on August 29, 8 AD (Julian) = September 11, 8 AD (Gregorian)
-  
-  // Days from start of Gregorian year to current date
-  const monthDays = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-  let dayOfYear = monthDays[gregMonth - 1] + gregDay;
-  
-  // Adjust for leap year
-  if (gregMonth > 2 && isGregorianLeapYear(gregYear)) {
-    dayOfYear++;
-  }
-
-  // Ethiopian New Year is September 11 (or 12 in leap years)
-  const ethNewYearDay = isGregorianLeapYear(gregYear) ? 12 : 11;
-  const sept11Day = monthDays[8] + ethNewYearDay; // September is month 9 (index 8)
-
-  // Calculate Ethiopian year
-  let ethYear = gregYear - 8;
-  
-  if (dayOfYear < sept11Day) {
-    // Before Ethiopian New Year, so it's still previous year
-    ethYear--;
-    // Days from previous year's New Year
-    const prevYearNewYearDay = isGregorianLeapYear(gregYear - 1) ? 12 : 11;
-    const prevSept11Day = monthDays[8] + prevYearNewYearDay;
-    const daysInPrevYear = isGregorianLeapYear(gregYear - 1) ? 366 : 365;
-    dayOfYear = daysInPrevYear - prevSept11Day + dayOfYear + 1;
-  } else {
-    // After Ethiopian New Year
-    dayOfYear = dayOfYear - sept11Day + 1;
-  }
-
-  // Calculate Ethiopian month and day
-  let month = 1;
-  let day = dayOfYear;
-  
-  while (month <= 12 && day > 30) {
-    day -= 30;
-    month++;
-  }
-  
-  // Handle Pagume (13th month)
-  if (month === 13) {
-    const pagumeDays = getEthiopianMonthDays(13, ethYear);
-    if (day > pagumeDays) {
-      day -= pagumeDays;
-      month = 1;
-      ethYear++;
-    }
-  }
+    const jdn = gregorianToJdn(gregYear, gregMonth, gregDay);
+    const ethYear = Math.floor((4 * (jdn - ETHIOPIAN_EPOCH_JDN - 1) + 1463) / 1461);
+    const daysSinceNewYear = jdn - ethiopianToJdn(ethYear, 1, 1);
+    const month = Math.floor(daysSinceNewYear / 30) + 1;
+    const day = (daysSinceNewYear % 30) + 1;
   
   // Validate final result
   if (month < 1 || month > 13) {
@@ -196,49 +191,11 @@ export function ethiopianToGregorian(year, month, day) {
       throw new Error(`Invalid day for month ${month}. Must be 1-${maxDay}`);
     }
 
-    // Calculate days since Ethiopian New Year (Meskerem 1)
-    let daysSinceNewYear = 0;
-    
-    // Add days from previous months
-    for (let m = 1; m < month; m++) {
-      daysSinceNewYear += getEthiopianMonthDays(m, year);
-    }
-    
-    // Add days in current month (day - 1 because day 1 is the first day)
-    daysSinceNewYear += day - 1;
+    const gregorian = jdnToGregorian(ethiopianToJdn(year, month, day));
+    const gregDate = new Date(0);
+    gregDate.setHours(0, 0, 0, 0);
+    gregDate.setFullYear(gregorian.year, gregorian.month - 1, gregorian.day);
 
-    // Ethiopian year corresponds to Gregorian year + 8 (approximately)
-    // But we need to find the correct Gregorian year
-    let gregYear = year + 8;
-    
-    // Ethiopian New Year is September 11 (or 12 in leap years)
-    const isLeap = isGregorianLeapYear(gregYear);
-    const ethNewYearDay = isLeap ? 12 : 11;
-    
-    // Start from September 11 (or 12) of the Gregorian year
-    // Month 8 = September (0-indexed)
-    const gregDate = new Date(gregYear, 8, ethNewYearDay);
-    
-    // Add the days since Ethiopian New Year
-    gregDate.setDate(gregDate.getDate() + daysSinceNewYear);
-    
-    // If the result is in the next Gregorian year, adjust
-    if (gregDate.getFullYear() > gregYear) {
-      // Recalculate with previous year
-      gregYear = gregYear - 1;
-      const prevIsLeap = isGregorianLeapYear(gregYear);
-      const prevEthNewYearDay = prevIsLeap ? 12 : 11;
-      const prevGregDate = new Date(gregYear, 8, prevEthNewYearDay);
-      prevGregDate.setDate(prevGregDate.getDate() + daysSinceNewYear);
-      
-      // Validate result
-      if (isNaN(prevGregDate.getTime())) {
-        throw new Error('Invalid date calculated');
-      }
-      return prevGregDate;
-    }
-    
-    // Validate result
     if (isNaN(gregDate.getTime())) {
       throw new Error('Invalid date calculated');
     }
@@ -288,6 +245,10 @@ export function parseEthiopianDateISO(dateString) {
   if (isNaN(year) || isNaN(month) || isNaN(day)) {
     return null;
   }
+
+  if (year < 1 || month < 1 || month > 13 || day < 1 || day > getEthiopianMonthDays(month, year)) {
+    return null;
+  }
   
   return { year, month, day };
 }
@@ -334,7 +295,7 @@ export function ethiopianToGregorianString(ethiopianDate) {
   if (!parsed) return null;
   
   const gregDate = ethiopianToGregorian(parsed.year, parsed.month, parsed.day);
-  return gregDate.toISOString().split('T')[0];
+  return `${gregDate.getFullYear()}-${String(gregDate.getMonth() + 1).padStart(2, '0')}-${String(gregDate.getDate()).padStart(2, '0')}`;
 }
 
 /**

@@ -36,6 +36,7 @@ import EthiopianDatePicker from '../components/EthiopianDatePicker';
 import { Expense } from '../models/Expense';
 import apiService from '../services/api';
 import { ethiopianToGregorianString, gregorianToEthiopianString, formatEthiopianDateDisplay, parseEthiopianDateISO } from '../utils/ethiopianDate';
+import { sortByLabel } from '../utils/sorting';
 
 const Expenses = () => {
   const [expenses, setExpenses] = useState([]);
@@ -446,7 +447,7 @@ const Expenses = () => {
                 onChange={handleFilterChange}
               >
                 <MenuItem value="">All Types</MenuItem>
-                {expenseTypes.map((type) => (
+                {sortByLabel(expenseTypes).map((type) => (
                   <MenuItem key={type} value={type}>
                     {type}
                   </MenuItem>
@@ -463,7 +464,7 @@ const Expenses = () => {
                 onChange={handleFilterChange}
               >
                 <MenuItem value="">All Frequencies</MenuItem>
-                {expenseFrequencies.map((freq) => (
+                {sortByLabel(expenseFrequencies, (frequency) => frequency.label).map((freq) => (
                   <MenuItem key={freq.value} value={freq.value}>
                     {freq.label}
                   </MenuItem>
@@ -595,7 +596,7 @@ const Expenses = () => {
                 required
               >
                 <MenuItem value="">Select Type</MenuItem>
-                {expenseTypes.map((type) => (
+                {sortByLabel(expenseTypes).map((type) => (
                   <MenuItem key={type} value={type}>
                     {type}
                   </MenuItem>
@@ -620,7 +621,7 @@ const Expenses = () => {
                 onChange={handleExpenseChange}
               >
                 <MenuItem value="">One-time (default)</MenuItem>
-                {expenseFrequencies.map((freq) => (
+                {sortByLabel(expenseFrequencies, (frequency) => frequency.label).map((freq) => (
                   <MenuItem key={freq.value} value={freq.value}>
                     {freq.label}
                   </MenuItem>

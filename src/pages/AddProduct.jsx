@@ -21,6 +21,7 @@ import { useCreateProductMutation } from '../store/api/productsApi';
 import apiService from '../services/api';
 import { validateImageFile, sanitizeFilename } from '../utils/fileValidation';
 import { AppConstants } from '../utils/constants';
+import { sortByLabel } from '../utils/sorting';
 
 const AddProduct = () => {
   const navigate = useNavigate();
@@ -66,15 +67,15 @@ const AddProduct = () => {
 
   // Helper functions for cascading category selection
   const getRootCategories = () => {
-    return categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    return sortByLabel(categories.filter(cat => !cat.parent_id || cat.parent_id === null));
   };
 
   const getChildren = (parentId) => {
     const parentIdNum = normalizeId(parentId);
-    return categories.filter(cat => {
+    return sortByLabel(categories.filter(cat => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
-    });
+    }));
   };
 
   // Build category path from a category ID (find path from root to category)
@@ -313,7 +314,7 @@ const AddProduct = () => {
                   disabled={brands.length === 0}
                 >
                   <MenuItem value="">Select Brand</MenuItem>
-                  {brands.map((brand) => (
+                  {sortByLabel(brands).map((brand) => (
                     <MenuItem key={brand.id} value={brand.id}>
                       {brand.name}
                     </MenuItem>
@@ -349,7 +350,7 @@ const AddProduct = () => {
                 onChange={handleChange}
               >
                 <MenuItem value="">Select Unit</MenuItem>
-                {AppConstants.PRODUCT_UNITS.map((unit) => (
+                {sortByLabel(AppConstants.PRODUCT_UNITS).map((unit) => (
                   <MenuItem key={unit} value={unit}>
                     {unit}
                   </MenuItem>

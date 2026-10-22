@@ -26,6 +26,7 @@ import ImageModal from '../components/ImageModal';
 import apiService from '../services/api';
 import { useGetProductsQuery } from '../store/api/productsApi';
 import { useCreateSaleMutation } from '../store/api/salesApi';
+import { sortByLabel } from '../utils/sorting';
 
 const AddSale = () => {
   const navigate = useNavigate();
@@ -71,15 +72,6 @@ const AddSale = () => {
     return typeof id === 'string' ? parseInt(id) : id;
   };
 
-  // Helper function for alphabetical sorting
-  const sortByName = (items) => {
-    return [...items].sort((a, b) => {
-      const nameA = (a.name || '').toLowerCase();
-      const nameB = (b.name || '').toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
-  };
-
   // Calculate selling price: use selling_price if available, otherwise calculate as base price × 1.35
   // Round to nearest whole number (no decimals)
   const calculateSellingPrice = (product) => {
@@ -118,12 +110,12 @@ const AddSale = () => {
   });
 
   // Sort products alphabetically for the autocomplete
-  const sortedProducts = sortByName(products);
+  const sortedProducts = sortByLabel(products);
 
   // Helper functions for cascading category selection
   const getRootCategories = () => {
     const rootCats = categories.filter(cat => !cat.parent_id || cat.parent_id === null);
-    return sortByName(rootCats);
+    return sortByLabel(rootCats);
   };
 
   const getChildren = (parentId) => {
@@ -132,7 +124,7 @@ const AddSale = () => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
     });
-    return sortByName(children);
+    return sortByLabel(children);
   };
 
   const getAllDescendants = (categoryId) => {
@@ -166,7 +158,7 @@ const AddSale = () => {
         ]);
         setCategories(catsData);
         setBrands(brandsData);
-        setAvailableBrands(sortByName(brandsData)); // Initially show all brands, sorted alphabetically
+        setAvailableBrands(sortByLabel(brandsData));
       } catch (err) {
         if (import.meta.env.DEV) {
           console.error('Error loading categories and brands:', err);
@@ -191,14 +183,14 @@ const AddSale = () => {
   useEffect(() => {
     if (!selectedCategoryId) {
       // Show all brands when no category is selected, sorted alphabetically
-      setAvailableBrands(sortByName(brands));
+      setAvailableBrands(sortByLabel(brands));
       return;
     }
 
     // Get brands for the deepest selected category
     const categoryIdsToMatch = getCategoryIdsToFilter();
     if (!categoryIdsToMatch) {
-      setAvailableBrands(sortByName(brands));
+      setAvailableBrands(sortByLabel(brands));
       return;
     }
 
@@ -208,7 +200,7 @@ const AddSale = () => {
       return categoryIdsToMatch.includes(brandCategoryId);
     });
     // Sort filtered brands alphabetically
-    setAvailableBrands(sortByName(filtered));
+    setAvailableBrands(sortByLabel(filtered));
 
     // Reset selected brand if it doesn't belong to the new category
     if (selectedBrandId) {

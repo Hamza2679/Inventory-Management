@@ -50,6 +50,7 @@ import apiService from '../services/api';
 import { useGetLowStockReportQuery, useGetStockReportQuery } from '../store/api/reportsApi';
 import { useGetUsersQuery } from '../store/api/usersApi';
 import { ethiopianToGregorianString, formatEthiopianDateDisplay, parseEthiopianDateISO } from '../utils/ethiopianDate';
+import { sortByLabel } from '../utils/sorting';
 
 const Reports = () => {
   const { data: lowStockProducts = [] } = useGetLowStockReportQuery({ threshold: 5 });
@@ -208,7 +209,7 @@ const Reports = () => {
         ]);
         setCategories(catsData);
         setBrands(brandsData);
-        setAvailableBrands(sortByName(brandsData));
+        setAvailableBrands(sortByLabel(brandsData));
       } catch (err) {
         if (import.meta.env.DEV) {
           console.error('Error loading categories and brands:', err);
@@ -224,27 +225,14 @@ const Reports = () => {
     return typeof id === 'string' ? parseInt(id) : id;
   };
 
-  // Helper function for alphabetical sorting
-  const sortByName = (items) => {
-    return [...items].sort((a, b) => {
-      const nameA = (a.name || '').toLowerCase();
-      const nameB = (b.name || '').toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
-  };
-
   // Helper function for sorting users (by name, then email)
   const sortUsers = (users) => {
-    return [...users].sort((a, b) => {
-      const nameA = (a.name || a.email || '').toLowerCase();
-      const nameB = (b.name || b.email || '').toLowerCase();
-      return nameA.localeCompare(nameB);
-    });
+    return sortByLabel(users, (user) => user.name || user.email);
   };
 
   const getRootCategories = () => {
     const rootCats = categories.filter(cat => !cat.parent_id || cat.parent_id === null);
-    return sortByName(rootCats);
+    return sortByLabel(rootCats);
   };
 
   const getChildren = (parentId) => {
@@ -253,7 +241,7 @@ const Reports = () => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
     });
-    return sortByName(children);
+    return sortByLabel(children);
   };
 
   const selectedCategoryId = selectedCategoryPath.length > 0 
@@ -263,7 +251,7 @@ const Reports = () => {
   // Filter available brands based on selected category
   useEffect(() => {
     if (!selectedCategoryId) {
-      setAvailableBrands(sortByName(brands));
+      setAvailableBrands(sortByLabel(brands));
       return;
     }
 
@@ -272,7 +260,7 @@ const Reports = () => {
       const brandCategoryId = normalizeId(brand.category_id);
       return brandCategoryId === categoryIdNum;
     });
-    setAvailableBrands(sortByName(filtered));
+    setAvailableBrands(sortByLabel(filtered));
 
     // Reset brand selection if it doesn't belong to the new category
     if (selectedBrandId) {

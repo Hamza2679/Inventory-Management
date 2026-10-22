@@ -38,6 +38,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import DashboardLayout from '../../components/DashboardLayout';
 import purchaseTrackerApi from '../../services/purchaseTrackerApi';
 import logger from '../../utils/logger';
+import { sortByLabel } from '../../utils/sorting';
 import './PurchaseTracker.css';
 
 const emptyForm = { name: '', quantity: '', purchasePrice: '' };
@@ -193,13 +194,13 @@ function PurchaseTracker() {
     return () => logDebug('COMPONENT UNMOUNT', { timestamp: debugTimestamp(), callPath: 'PurchaseTracker' });
   }, []);
 
-  const visibleItems = useMemo(() => items.filter((item) => {
+  const visibleItems = useMemo(() => sortByLabel(items.filter((item) => {
     const matchesSearch = item.name.toLowerCase().includes(search.trim().toLowerCase());
     const matchesFilter = filter === 'all' || Number(item.currentQuantity) <= 10;
     return matchesSearch && matchesFilter;
-  }).sort((firstItem, secondItem) => firstItem.name.localeCompare(secondItem.name, undefined, { sensitivity: 'base' })), [items, search, filter]);
+  })), [items, search, filter]);
 
-  const historyActions = useMemo(() => Array.from(new Set(history.map((entry) => entry.action).filter(Boolean))).sort(), [history]);
+  const historyActions = useMemo(() => sortByLabel(Array.from(new Set(history.map((entry) => entry.action).filter(Boolean)))), [history]);
   const visibleHistory = useMemo(() => {
     const query = historySearch.trim().toLowerCase();
     return history.filter((entry) => {

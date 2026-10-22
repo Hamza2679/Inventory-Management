@@ -13,12 +13,15 @@ import {
   Typography,
   Zoom,
 } from '@mui/material';
-import React, { useEffect, useState } from 'react';
+import { useTheme } from '@mui/material/styles';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { clearError, loginUser } from '../store/slices/authSlice';
 
 const Login = () => {
+  const theme = useTheme();
+  const isDarkMode = theme.palette.mode === 'dark';
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -133,7 +136,9 @@ const Login = () => {
         justifyContent: 'center',
         position: 'relative',
         overflow: 'hidden',
-        background: 'linear-gradient(135deg, #0cc7e8 0%, #0891b2 25%, #06b6d4 50%, #0ea5e9 75%, #0284c7 100%)',
+        background: isDarkMode
+          ? 'linear-gradient(135deg, #082f49 0%, #0f172a 40%, #164e63 70%, #0c4a6e 100%)'
+          : 'linear-gradient(135deg, #0cc7e8 0%, #0891b2 25%, #06b6d4 50%, #0ea5e9 75%, #0284c7 100%)',
         backgroundSize: '400% 400%',
         animation: mounted ? 'gradientShift 15s ease infinite' : 'none',
         '@keyframes gradientShift': {
@@ -198,10 +203,15 @@ const Login = () => {
               sx={{
                 p: { xs: 4, md: 6 },
                 borderRadius: 4,
-                background: 'rgba(255, 255, 255, 0.95)',
+                backgroundColor: theme.palette.background.paper,
+                backgroundImage: isDarkMode
+                  ? 'linear-gradient(145deg, rgba(26, 26, 26, 0.98), rgba(15, 23, 42, 0.96))'
+                  : 'linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.96))',
                 backdropFilter: 'blur(20px)',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                boxShadow: '0 8px 32px 0 rgba(31, 38, 135, 0.37)',
+                border: `1px solid ${theme.palette.primary.main}${isDarkMode ? '55' : '33'}`,
+                boxShadow: isDarkMode
+                  ? '0 18px 45px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(12, 199, 232, 0.16)'
+                  : '0 8px 32px 0 rgba(31, 38, 135, 0.28)',
                 position: 'relative',
                 overflow: 'hidden',
                 '&::before': {
@@ -329,7 +339,7 @@ const Login = () => {
                       InputLabelProps={{
                         shrink: true,
                         sx: { 
-                          backgroundColor: 'white',
+                          backgroundColor: theme.palette.background.paper,
                           px: 1,
                           ml: -1,
                           '&.Mui-focused': {
@@ -372,7 +382,7 @@ const Login = () => {
                       InputLabelProps={{
                         shrink: true,
                         sx: { 
-                          backgroundColor: 'white',
+                          backgroundColor: theme.palette.background.paper,
                           px: 1,
                           ml: -1,
                           '&.Mui-focused': {
@@ -476,9 +486,11 @@ const Login = () => {
                         mb: 2,
                         p: 3,
                         borderRadius: 2,
-                        background: 'rgba(255, 255, 255, 0.9)',
-                        border: '2px solid rgba(12, 199, 232, 0.3)',
-                        boxShadow: '0 4px 12px rgba(12, 199, 232, 0.1)',
+                        backgroundColor: isDarkMode ? 'rgba(15, 23, 42, 0.72)' : 'rgba(255, 255, 255, 0.72)',
+                        border: `1px solid ${theme.palette.primary.main}${isDarkMode ? '66' : '4d'}`,
+                        boxShadow: isDarkMode
+                          ? '0 8px 20px rgba(0, 0, 0, 0.25)'
+                          : '0 4px 12px rgba(12, 199, 232, 0.1)',
                       }}
                     >
                       <Typography 
@@ -486,18 +498,18 @@ const Login = () => {
                         sx={{ 
                           mb: 1.5,
                           fontWeight: 700,
-                          color: '#0f172a',
+                          color: 'text.primary',
                           fontSize: '1.1rem',
                         }}
                       >
-                        Don't have an account yet?
+                        Don&apos;t have an account yet?
                       </Typography>
                       <Typography 
                         variant="body2" 
                         sx={{ 
                           mb: 2,
                           lineHeight: 1.7,
-                          color: '#334155',
+                          color: 'text.secondary',
                           fontSize: '0.95rem',
                         }}
                       >
@@ -547,12 +559,12 @@ const Login = () => {
                       <Typography variant="body2" textAlign="center" sx={{ fontWeight: 600, color: '#0891b2', mb: 1 }}>
                         Demo Credentials:
                       </Typography>
-                      <Typography variant="body2" textAlign="center" sx={{ color: '#1e293b', lineHeight: 1.8 }}>
-                        <Box component="span" sx={{ fontWeight: 600, color: '#0f172a' }}>Email:</Box>{' '}
-                        <Box component="span" sx={{ color: '#0cc7e8', fontWeight: 600 }}>admin@example.com</Box>
+                      <Typography variant="body2" textAlign="center" sx={{ color: 'text.secondary', lineHeight: 1.8 }}>
+                        <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>Email:</Box>{' '}
+                        <Box component="span" sx={{ color: 'primary.light', fontWeight: 600 }}>admin@example.com</Box>
                         <br />
-                        <Box component="span" sx={{ fontWeight: 600, color: '#0f172a' }}>Password:</Box>{' '}
-                        <Box component="span" sx={{ color: '#0cc7e8', fontWeight: 600 }}>Admin@123</Box>
+                        <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>Password:</Box>{' '}
+                        <Box component="span" sx={{ color: 'primary.light', fontWeight: 600 }}>Admin@123</Box>
                       </Typography>
                     </Box>
                   </Fade>

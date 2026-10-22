@@ -35,6 +35,7 @@ import DashboardLayout from '../components/DashboardLayout';
 import ImageModal from '../components/ImageModal';
 import apiService from '../services/api';
 import { useGetProductsQuery } from '../store/api/productsApi';
+import { sortByLabel } from '../utils/sorting';
 
 const Stock = () => {
   // Filter states for main view
@@ -82,6 +83,7 @@ const Stock = () => {
   const [suppliers, setSuppliers] = useState([]);
   const [dialogError, setDialogError] = useState('');
   const [isAddingStock, setIsAddingStock] = useState(false);
+  const [priceConfirmation, setPriceConfirmation] = useState(null);
   
   // Dialog filter states
   const [dialogCategoryPath, setDialogCategoryPath] = useState([]);
@@ -138,15 +140,15 @@ const Stock = () => {
 
   // Helper functions for cascading category selection
   const getRootCategories = () => {
-    return categories.filter(cat => !cat.parent_id || cat.parent_id === null);
+    return sortByLabel(categories.filter(cat => !cat.parent_id || cat.parent_id === null));
   };
 
   const getChildren = (parentId) => {
     const parentIdNum = normalizeId(parentId);
-    return categories.filter(cat => {
+    return sortByLabel(categories.filter(cat => {
       const catParentId = normalizeId(cat.parent_id);
       return catParentId === parentIdNum;
-    });
+    }));
   };
 
   // Helper functions for brand filtering
@@ -175,14 +177,14 @@ const Stock = () => {
   useEffect(() => {
     if (!finalCategoryId) {
       // Show all brands when no category is selected
-      setAvailableBrands(brands);
+      setAvailableBrands(sortByLabel(brands));
       return;
     }
 
     // Get brands for the deepest selected category
     const categoryIdsToMatch = getCategoryIdsToFilter();
     if (!categoryIdsToMatch) {
-      setAvailableBrands(brands);
+      setAvailableBrands(sortByLabel(brands));
       return;
     }
 
@@ -191,7 +193,7 @@ const Stock = () => {
       const brandCategoryId = normalizeId(brand.category_id);
       return categoryIdsToMatch.includes(brandCategoryId);
     });
-    setAvailableBrands(filtered);
+    setAvailableBrands(sortByLabel(filtered));
 
     // Reset selected brand if it doesn't belong to the new category
     if (selectedBrandId) {
@@ -220,12 +222,9 @@ const Stock = () => {
 
   // Helper function for alphabetical sorting by product name
   const sortStockByProductName = (items) => {
-    return [...items].sort((a, b) => {
-      const productA = products.find(p => normalizeId(p.id) === normalizeId(a.product_id));
-      const productB = products.find(p => normalizeId(p.id) === normalizeId(b.product_id));
-      const nameA = (productA?.name || '').toLowerCase();
-      const nameB = (productB?.name || '').toLowerCase();
-      return nameA.localeCompare(nameB);
+    return sortByLabel(items, (item) => {
+      const product = products.find(p => normalizeId(p.id) === normalizeId(item.product_id));
+      return product?.name;
     });
   };
 
@@ -384,6 +383,34 @@ const Stock = () => {
     setReduceDialogOpen(true);
   };
 
+  const submitStock = async (stockData) => {
+    if (isAddingStock) return;
+
+    setIsAddingStock(true);
+    try {
+      await apiService.addStock(stockData);
+
+      setSuccess('Stock added successfully');
+      setPriceConfirmation(null);
+      setAddDialogOpen(false);
+      // Reset dialog filters and form
+      setDialogCategoryPath([]);
+      setDialogBrandId('');
+      setQuantity('');
+      setLocation('');
+      setPurchasePrice('');
+      setUseProductPrice(true);
+      setSupplierId('');
+      await loadData();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      setPriceConfirmation(null);
+      setDialogError(err?.message || 'Failed to add stock');
+    } finally {
+      setIsAddingStock(false);
+    }
+  };
+
   const handleAddStock = async () => {
     setDialogError('');
     
@@ -402,48 +429,52 @@ const Stock = () => {
       return;
     }
 
-    setIsAddingStock(true);
-    try {
-      const productId = selectedStock?.product_id || selectedProduct?.id;
-      const stockData = {
-        product_id: productId,
-        quantity: parseInt(quantity),
-      };
-      
-      // Only include location if it's not empty
-      if (location && location.trim()) {
-        stockData.location = location.trim();
-      }
+    const product = selectedProduct || products.find(item => item.id === selectedStock?.product_id);
+    const stockData = {
+      product_id: selectedStock?.product_id || selectedProduct?.id,
+      quantity: parseInt(quantity),
+      update_product_price: false,
+    };
 
-      // Add purchase_price if user specified it (not using product price)
-      if (!useProductPrice && purchasePrice) {
-        stockData.purchase_price = parseFloat(purchasePrice);
-      }
-
-      // Add supplier_id if selected
-      if (supplierId) {
-        stockData.supplier_id = parseInt(supplierId);
-      }
-      
-      await apiService.addStock(stockData);
-      
-      setSuccess('Stock added successfully');
-      setAddDialogOpen(false);
-      // Reset dialog filters and form
-      setDialogCategoryPath([]);
-      setDialogBrandId('');
-      setQuantity('');
-      setLocation('');
-      setPurchasePrice('');
-      setUseProductPrice(true);
-      setSupplierId('');
-      await loadData();
-      setTimeout(() => setSuccess(''), 3000);
-    } catch (err) {
-      setDialogError(err?.message || 'Failed to add stock');
-    } finally {
-      setIsAddingStock(false);
+    if (location && location.trim()) {
+      stockData.location = location.trim();
     }
+
+    if (!useProductPrice && purchasePrice) {
+      stockData.purchase_price = parseFloat(purchasePrice);
+    }
+
+    if (supplierId) {
+      stockData.supplier_id = parseInt(supplierId);
+    }
+
+    const newPrice = stockData.purchase_price;
+    const currentPrice = Number(product?.price);
+    if (
+      Number.isFinite(newPrice) &&
+      Number.isFinite(currentPrice) &&
+      newPrice !== currentPrice
+    ) {
+      setPriceConfirmation({
+        productName: product?.name || 'this product',
+        currentPrice,
+        newPrice,
+        stockData,
+      });
+      return;
+    }
+
+    await submitStock(stockData);
+  };
+
+  const handlePriceConfirmation = async (updateProductPrice) => {
+    if (!priceConfirmation || isAddingStock) return;
+
+    const stockData = {
+      ...priceConfirmation.stockData,
+      update_product_price: updateProductPrice,
+    };
+    await submitStock(stockData);
   };
 
   const handleReduceStock = async () => {
@@ -730,6 +761,7 @@ const Stock = () => {
         open={addDialogOpen} 
         onClose={() => {
           setAddDialogOpen(false);
+          setPriceConfirmation(null);
           // Reset dialog filters when closing
           setDialogCategoryPath([]);
           setDialogBrandId('');
@@ -812,7 +844,7 @@ const Stock = () => {
                 {/* Product Autocomplete (filtered by category/brand via backend) */}
                 <Grid item xs={12}>
                   <Autocomplete
-                    options={dialogProducts}
+                    options={sortByLabel(dialogProducts)}
                     loading={dialogProductsLoading}
                     getOptionLabel={(option) => option.name || ''}
                     value={selectedProduct}
@@ -947,7 +979,7 @@ const Stock = () => {
                 onChange={(e) => setSupplierId(e.target.value)}
               >
                 <MenuItem value="">Select Supplier</MenuItem>
-                {suppliers.map((supplier) => (
+                {sortByLabel(suppliers).map((supplier) => (
                   <MenuItem key={supplier.id} value={supplier.id}>
                     {supplier.name}
                   </MenuItem>
@@ -965,6 +997,7 @@ const Stock = () => {
           <Button 
             onClick={() => {
               setAddDialogOpen(false);
+              setPriceConfirmation(null);
               // Reset dialog filters and form when canceling
               setDialogCategoryPath([]);
               setDialogBrandId('');
@@ -985,6 +1018,44 @@ const Stock = () => {
             startIcon={isAddingStock ? <CircularProgress size={20} /> : <AddCircle />}
           >
             {isAddingStock ? 'Adding...' : 'Add Stock'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={!!priceConfirmation}
+        onClose={() => setPriceConfirmation(null)}
+        maxWidth="sm"
+        fullWidth
+      >
+        <DialogTitle>Update Product Price?</DialogTitle>
+        <DialogContent>
+          <Typography>
+            {priceConfirmation?.productName} currently costs {priceConfirmation?.currentPrice} birr.
+            The new purchase price is {priceConfirmation?.newPrice} birr.
+          </Typography>
+          <Typography sx={{ mt: 2 }}>
+            Would you like to update the product price to the new purchase price?
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPriceConfirmation(null)} disabled={isAddingStock}>
+            Cancel
+          </Button>
+          <Button
+            onClick={() => handlePriceConfirmation(false)}
+            disabled={isAddingStock}
+          >
+            Keep Current Price
+          </Button>
+          <Button
+            onClick={() => handlePriceConfirmation(true)}
+            variant="contained"
+            color="primary"
+            disabled={isAddingStock}
+            startIcon={isAddingStock ? <CircularProgress size={20} /> : <AddCircle />}
+          >
+            {isAddingStock ? 'Adding...' : 'Update Price'}
           </Button>
         </DialogActions>
       </Dialog>
