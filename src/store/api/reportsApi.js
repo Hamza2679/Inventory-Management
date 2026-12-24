@@ -24,12 +24,14 @@ export const reportsApi = apiSlice.injectEndpoints({
       },
     }),
     getProfitLossReport: builder.query({
-      query: ({ from = null, to = null } = {}) => {
+      query: ({ period = 'all', from = null, to = null } = {}) => {
         const params = new URLSearchParams();
+        if (period !== 'all') params.append('period', period);
         if (from) params.append('from', from);
         if (to) params.append('to', to);
         return `/reports/profit-loss?${params.toString()}`;
       },
+      providesTags: ['Dashboard'],
     }),
   }),
 });

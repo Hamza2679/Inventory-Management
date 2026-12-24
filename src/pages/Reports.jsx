@@ -47,10 +47,14 @@ import RoleGuard from '../components/RoleGuard';
 import EthiopianDatePicker from '../components/EthiopianDatePicker';
 import { UserRole } from '../models/User';
 import apiService from '../services/api';
-import { useGetLowStockReportQuery, useGetStockReportQuery } from '../store/api/reportsApi';
+import { useGetLowStockReportQuery, useGetProfitLossReportQuery, useGetStockReportQuery } from '../store/api/reportsApi';
 import { useGetUsersQuery } from '../store/api/usersApi';
 import { ethiopianToGregorianString, formatEthiopianDateDisplay, parseEthiopianDateISO } from '../utils/ethiopianDate';
+import { businessDay } from '../utils/businessDate';
 import { sortByLabel } from '../utils/sorting';
+
+const PERIOD_REPORTS = ['sales', 'expenses', 'profit'];
+const formatBirr = (value) => `Br ${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const Reports = () => {
   const { data: lowStockProducts = [] } = useGetLowStockReportQuery({ threshold: 5 });
@@ -60,6 +64,12 @@ const Reports = () => {
   });
   const { data: users = [] } = useGetUsersQuery();
   const [exportPeriod, setExportPeriod] = useState('monthly');
+  const {
+    data: profitSummary,
+    isFetching: profitLoading,
+    error: profitError,
+    refetch: refetchProfit,
+  } = useGetProfitLossReportQuery({ period: exportPeriod }, { refetchOnMountOrArgChange: true });
   const [exporting, setExporting] = useState(null);
   const [exportError, setExportError] = useState('');
 
@@ -436,10 +446,12 @@ const Reports = () => {
         console.warn('Failed to convert toDate:', savedFilters.toDate);
       }
     }
-    if (savedFilters.period && savedFilters.period !== '') {
-      filters.period = savedFilters.period;
+    // Chosen dates win, then the period in the filters, then the period of the page
+    if (PERIOD_REPORTS.includes(reportType) && !filters.from && !filters.to) {
+      const reportPeriod = savedFilters.period || exportPeriod;
+      if (reportPeriod !== 'all') filters.period = reportPeriod;
     }
-    if (savedFilters.date && savedFilters.date !== '') {
+    if (filters.period && savedFilters.period && savedFilters.date) {
       const gregDate = ethiopianToGregorianString(savedFilters.date);
       if (gregDate) {
         const year = parseInt(gregDate.split('-')[0], 10);
@@ -524,6 +536,7 @@ const Reports = () => {
     try {
       let blob;
       let filename;
+      const day = businessDay();
       const filters = buildFilterObject(reportType);
 
       // Debug logging (development only)
@@ -535,23 +548,23 @@ const Reports = () => {
       switch (reportType) {
         case 'sales':
           blob = await apiService.exportSalesReportExcel(filters);
-          filename = `sales_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          filename = `sales_report_${day}.xlsx`;
           break;
         case 'expenses':
           blob = await apiService.exportExpensesReportExcel(filters);
-          filename = `expenses_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          filename = `expenses_report_${day}.xlsx`;
           break;
         case 'profit':
           blob = await apiService.exportProfitReportExcel(filters);
-          filename = `profit_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          filename = `profit_report_${day}.xlsx`;
           break;
         case 'products':
           blob = await apiService.exportProductsReportExcel(filters);
-          filename = `products_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          filename = `products_report_${day}.xlsx`;
           break;
         case 'stock':
           blob = await apiService.exportStockReportExcel(filters);
-          filename = `stock_report_${new Date().toISOString().split('T')[0]}.xlsx`;
+          filename = `stock_report_${day}.xlsx`;
           break;
         default:
           throw new Error('Invalid report type');
@@ -588,7 +601,7 @@ const Reports = () => {
   return (
     <DashboardLayout>
       <RoleGuard requiredRoles={[UserRole.OWNER, UserRole.ADMIN]}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3 }}>
         <Typography variant="h4" fontWeight="bold">
           Reports & Analytics
         </Typography>
@@ -603,7 +616,9 @@ const Reports = () => {
               <MenuItem value="daily">Daily</MenuItem>
               <MenuItem value="weekly">Weekly</MenuItem>
               <MenuItem value="monthly">Monthly</MenuItem>
+              <MenuItem value="quarterly">Quarterly</MenuItem>
               <MenuItem value="yearly">Yearly</MenuItem>
+              <MenuItem value="all">All time</MenuItem>
             </Select>
           </FormControl>
         </Box>
@@ -614,6 +629,47 @@ const Reports = () => {
           {exportError}
         </Alert>
       )}
+
+      {/* Profit summary for the chosen period */}
+      <Card sx={{ mb: 3 }}>
+        <CardContent>
+          <Typography variant="h6" fontWeight="bold">
+            Profit Summary
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {exportPeriod === 'all' ? 'All time' : profitSummary?.date_range?.label || ''}
+          </Typography>
+          {profitError ? (
+            <Alert severity="error" action={<Button color="inherit" size="small" onClick={refetchProfit}>Try again</Button>}>
+              The profit summary could not be loaded.
+            </Alert>
+          ) : (
+            <Grid container spacing={2} sx={{ opacity: profitLoading ? 0.5 : 1 }}>
+              {[
+                ['Revenue', profitSummary?.revenue],
+                ['Cost of goods', profitSummary?.cost],
+                ['Gross profit', profitSummary?.gross_profit],
+                ['Expenses', profitSummary?.expenses],
+                ['Net profit', profitSummary?.net_profit],
+              ].map(([label, value]) => (
+                <Grid item xs={6} sm={4} md key={label}>
+                  <Typography variant="body2" color="text.secondary">
+                    {label}
+                  </Typography>
+                  <Typography
+                    variant="subtitle1"
+                    fontWeight="bold"
+                    color={label === 'Net profit' ? (value < 0 ? 'error.main' : 'success.main') : 'text.primary'}
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
+                    {profitSummary ? formatBirr(value) : '...'}
+                  </Typography>
+                </Grid>
+              ))}
+            </Grid>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Excel Export Section */}
       <Card sx={{ mb: 3 }}>
@@ -840,8 +896,8 @@ const Reports = () => {
               </Box>
             </Grid>
           </Grid>
-          <Typography variant="caption" color="text.secondary" sx={{ mt: 2, display: 'block' }}>
-            Note: Click the filter icon next to each report to apply advanced filters. Sales, Expenses, and Profit reports support period-based filtering. Products and Stock reports support category, brand, and other filters.
+          <Typography component="div" variant="caption" color="text.secondary" sx={{ mt: 2, display: 'block' }}>
+            Note: Sales, Expenses and Profit reports use the Period at the top of this page. Click the filter icon next to a report to choose other dates, a category, a brand and more.
             <Box sx={{ mt: 2, p: 2, bgcolor: 'info.light', borderRadius: 1 }}>
               <Typography variant="body2" color="info.dark">
                 <strong>FIFO Inventory Costing:</strong> All reports use FIFO (First In First Out) costing method. 

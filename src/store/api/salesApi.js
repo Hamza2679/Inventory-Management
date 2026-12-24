@@ -37,11 +37,6 @@ export const salesApi = apiSlice.injectEndpoints({
                 total_price: salePrice * quantity,
                 product_name: item.product?.name || item.product_name,
                 sold_by: soldBy, // Explicitly set sold_by
-                // Include Ethiopian date fields from API
-                sale_date_ethiopian: item.sale_date_ethiopian,
-                sale_date_ethiopian_formatted: item.sale_date_ethiopian_formatted,
-                refund_date_ethiopian: item.refund_date_ethiopian,
-                refund_date_ethiopian_formatted: item.refund_date_ethiopian_formatted,
               });
             }),
             total: response.length,

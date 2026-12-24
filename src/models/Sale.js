@@ -6,12 +6,12 @@ export class Sale {
     quantity,
     unitPrice,
     totalPrice,
+    costPrice,
     customerName,
     customerContact,
     soldBy,
     saleDate,
     createdAt,
-    isRefunded,
     refundDate,
     refundReason,
     refundQuantity,
@@ -28,15 +28,20 @@ export class Sale {
     this.quantity = quantity;
     this.unitPrice = unitPrice;
     this.totalPrice = totalPrice;
+    // Cost of the whole sale (all units), null when it is not known
+    this.costPrice = costPrice;
     this.customerName = customerName;
     this.customerContact = customerContact;
     this.soldBy = soldBy;
     this.saleDate = saleDate;
     this.createdAt = createdAt;
-    this.isRefunded = isRefunded || false;
     this.refundDate = refundDate;
     this.refundReason = refundReason;
-    this.refundQuantity = refundQuantity;
+    // A sale can be refunded in parts
+    this.refundQuantity = refundQuantity || 0;
+    this.remainingQuantity = Math.max(0, quantity - this.refundQuantity);
+    this.isRefunded = this.refundQuantity > 0;
+    this.isFullyRefunded = this.isRefunded && this.remainingQuantity === 0;
     this.refundedBy = refundedBy;
     // Ethiopian calendar fields
     this.saleDateEthiopian = saleDateEthiopian;
@@ -63,21 +68,21 @@ export class Sale {
           : typeof json.total_price === 'number'
           ? json.total_price
           : parseFloat(json.totalPrice || json.total_price),
+      costPrice: (json.costPrice ?? json.cost_price) == null ? null : Number(json.costPrice ?? json.cost_price),
       customerName: json.customerName || json.customer_name,
       customerContact: json.customerContact || json.customer_contact,
       soldBy: json.soldBy || json.sold_by,
       saleDate: json.saleDate ? new Date(json.saleDate) : new Date(json.sale_date),
       createdAt: json.createdAt ? new Date(json.createdAt) : new Date(json.created_at),
-      isRefunded: json.isRefunded || json.is_refunded || false,
-      refundDate: (json.refundDate || json.refund_date) ? new Date(json.refundDate || json.refund_date) : null,
+      refundDate: (json.refundDate || json.refunded_at) ? new Date(json.refundDate || json.refunded_at) : null,
       refundReason: json.refundReason || json.refund_reason || null,
-      refundQuantity: json.refundQuantity || json.refund_quantity || null,
-      refundedBy: json.refundedBy || json.refunded_by || null,
+      refundQuantity: Number(json.refundQuantity ?? json.refunded_quantity ?? 0),
+      refundedBy: json.refundedBy || json.refunded_by_name || null,
       // Ethiopian calendar fields
       saleDateEthiopian: json.saleDateEthiopian || json.sale_date_ethiopian || null,
       saleDateEthiopianFormatted: json.saleDateEthiopianFormatted || json.sale_date_ethiopian_formatted || null,
-      refundDateEthiopian: json.refundDateEthiopian || json.refund_date_ethiopian || null,
-      refundDateEthiopianFormatted: json.refundDateEthiopianFormatted || json.refund_date_ethiopian_formatted || null,
+      refundDateEthiopian: json.refundDateEthiopian || json.refunded_at_ethiopian || null,
+      refundDateEthiopianFormatted: json.refundDateEthiopianFormatted || json.refunded_at_ethiopian_formatted || null,
     });
   }
 
@@ -89,6 +94,7 @@ export class Sale {
       quantity: this.quantity,
       unitPrice: this.unitPrice,
       totalPrice: this.totalPrice,
+      costPrice: this.costPrice,
       customerName: this.customerName,
       customerContact: this.customerContact,
       soldBy: this.soldBy,
@@ -113,12 +119,12 @@ export class Sale {
     quantity = this.quantity,
     unitPrice = this.unitPrice,
     totalPrice = this.totalPrice,
+    costPrice = this.costPrice,
     customerName = this.customerName,
     customerContact = this.customerContact,
     soldBy = this.soldBy,
     saleDate = this.saleDate,
     createdAt = this.createdAt,
-    isRefunded = this.isRefunded,
     refundDate = this.refundDate,
       refundReason = this.refundReason,
       refundQuantity = this.refundQuantity,
@@ -135,12 +141,12 @@ export class Sale {
       quantity,
       unitPrice,
       totalPrice,
+      costPrice,
       customerName,
       customerContact,
       soldBy,
       saleDate,
       createdAt,
-      isRefunded,
       refundDate,
       refundReason,
       refundQuantity,

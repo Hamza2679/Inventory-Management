@@ -14,6 +14,9 @@ import {
   setTokens,
 } from '../utils/tokenRefresh';
 
+// Reports read many sales, and the server may be waking up
+const REPORT_TIMEOUT = 120000;
+
 class ApiService {
   constructor() {
     this.baseURL = AppConstants.BASE_URL;
@@ -906,6 +909,7 @@ class ApiService {
       
       const response = await this.axios.get('/reports/sales/excel', {
         params,
+        timeout: REPORT_TIMEOUT,
         responseType: 'blob', // Important for file downloads
       });
       return response.data;
@@ -928,6 +932,7 @@ class ApiService {
       
       const response = await this.axios.get('/reports/expenses/excel', {
         params,
+        timeout: REPORT_TIMEOUT,
         responseType: 'blob',
       });
       return response.data;
@@ -954,6 +959,7 @@ class ApiService {
       
       const response = await this.axios.get('/reports/profit/excel', {
         params,
+        timeout: REPORT_TIMEOUT,
         responseType: 'blob',
       });
       return response.data;
@@ -981,6 +987,7 @@ class ApiService {
       
       const response = await this.axios.get('/reports/products/excel', {
         params,
+        timeout: REPORT_TIMEOUT,
         responseType: 'blob',
       });
       return response.data;
@@ -1005,6 +1012,7 @@ class ApiService {
       
       const response = await this.axios.get('/reports/stock/excel', {
         params,
+        timeout: REPORT_TIMEOUT,
         responseType: 'blob',
       });
       return response.data;
@@ -1022,7 +1030,8 @@ class ApiService {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    window.URL.revokeObjectURL(url);
+    // Phones start the download a moment later, so keep the link alive for a while
+    setTimeout(() => window.URL.revokeObjectURL(url), 60000);
   }
 
   // Dashboard
