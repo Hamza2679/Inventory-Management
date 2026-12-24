@@ -55,6 +55,7 @@ const Sales = () => {
     reason: '',
   });
   const [refundError, setRefundError] = useState('');
+  const [refundSuccess, setRefundSuccess] = useState(false);
 
   const sales = salesData?.data || [];
 
@@ -126,20 +127,31 @@ const Sales = () => {
   const sortedSales = sortBySaleDate(filteredSales);
 
   // Calculate profit for a sale
+  // Uses net_quantity (quantity - refunded_quantity) to match backend calculations
   const calculateProfit = (sale) => {
     const salePrice = parseFloat(sale.salePrice || sale.unitPrice || sale.sale_price || 0);
     const costPrice = parseFloat(sale.costPrice || sale.cost_price || 0);
-    const quantity = parseInt(sale.quantity || 0);
+    const totalQuantity = parseInt(sale.quantity || 0);
+    const refundedQuantity = parseInt(sale.refundQuantity || sale.refund_quantity || 0);
+    
+    // Use net_quantity from backend if available, otherwise calculate it
+    const netQuantity = sale.net_quantity !== undefined 
+      ? parseInt(sale.net_quantity || 0)
+      : Math.max(0, totalQuantity - refundedQuantity);
     
     const profitPerUnit = salePrice - costPrice;
-    const totalProfit = profitPerUnit * quantity;
+    // Calculate profit based on net quantity (excluding refunded items)
+    const totalProfit = profitPerUnit * netQuantity;
     const margin = salePrice > 0 ? ((profitPerUnit / salePrice) * 100) : 0;
     
     return {
       perUnit: profitPerUnit,
       total: totalProfit,
       margin: margin,
-      hasCost: costPrice > 0
+      hasCost: costPrice > 0,
+      netQuantity: netQuantity,
+      totalQuantity: totalQuantity,
+      refundedQuantity: refundedQuantity
     };
   };
 
@@ -150,6 +162,7 @@ const Sales = () => {
       reason: '',
     });
     setRefundError('');
+    setRefundSuccess(false);
     setRefundDialogOpen(true);
   };
 
@@ -158,10 +171,12 @@ const Sales = () => {
     setSelectedSale(null);
     setRefundFormData({ quantity: '', reason: '' });
     setRefundError('');
+    setRefundSuccess(false);
   };
 
   const handleRefundSubmit = async () => {
     setRefundError('');
+    setRefundSuccess(false);
     
     if (!refundFormData.quantity || parseFloat(refundFormData.quantity) <= 0) {
       setRefundError('Quantity must be greater than 0');
@@ -186,9 +201,19 @@ const Sales = () => {
           reason: refundFormData.reason.trim(),
         },
       }).unwrap();
-      handleCloseRefundDialog();
+      
+      // Show success message
+      setRefundSuccess(true);
+      
+      // Close dialog after a short delay to show success message
+      setTimeout(() => {
+        handleCloseRefundDialog();
+      }, 1500);
     } catch (err) {
-      setRefundError(err?.data?.message || err?.message || 'Failed to process refund');
+      // RTK Query errors can have error.message (from _handleError) or err.data.message
+      // Check both formats to ensure we get the user-friendly error message
+      const errorMessage = err?.message || err?.data?.message || 'Failed to process refund';
+      setRefundError(errorMessage);
     }
   };
 
@@ -322,7 +347,23 @@ const Sales = () => {
         <Card>
           <List>
             {sortedSales.map((sale) => (
-              <ListItem key={sale.id}>
+              <ListItem 
+                key={sale.id}
+                sx={{
+                  ...(sale.isRefunded && {
+                    backgroundColor: 'error.light',
+                    opacity: 0.9,
+                    borderLeft: '4px solid',
+                    borderLeftColor: 'error.main',
+                    borderRadius: '4px',
+                    mb: 0.5,
+                    '&:hover': {
+                      backgroundColor: 'error.light',
+                      opacity: 1,
+                    },
+                  }),
+                }}
+              >
                 <ListItemAvatar>
                   <Avatar sx={{ bgcolor: sale.isRefunded ? 'error.main' : 'success.main' }}>
                     {sale.isRefunded ? <Undo /> : <ShoppingCart />}
@@ -334,15 +375,34 @@ const Sales = () => {
                       <Typography variant="subtitle1" fontWeight="bold">
                         {sale.productName}
                       </Typography>
-                      <Chip label={`Qty: ${sale.quantity}`} size="small" />
-                      {sale.isRefunded && (
-                        <Chip 
-                          label="Refunded" 
-                          size="small" 
-                          color="error" 
-                          icon={<CheckCircle />}
-                        />
-                      )}
+                      {(() => {
+                        const netQty = sale.net_quantity !== undefined 
+                          ? sale.net_quantity 
+                          : (sale.quantity - (sale.refundQuantity || sale.refund_quantity || 0));
+                        const totalQty = sale.quantity;
+                        const refundedQty = sale.refundQuantity || sale.refund_quantity || 0;
+                        
+                        // Show net quantity with refund info if applicable
+                        if (refundedQty > 0) {
+                          return (
+                            <>
+                              <Chip 
+                                label={`Net Qty: ${netQty} of ${totalQty}`} 
+                                size="small" 
+                                color="warning"
+                                title={`${refundedQty} units refunded`}
+                              />
+                              <Chip 
+                                label="Refunded" 
+                                size="small" 
+                                color="error" 
+                                icon={<CheckCircle />}
+                              />
+                            </>
+                          );
+                        }
+                        return <Chip label={`Qty: ${totalQty}`} size="small" />;
+                      })()}
                     </Box>
                   }
                   secondary={
@@ -470,6 +530,12 @@ const Sales = () => {
                   Unit Price: Br {selectedSale.unitPrice?.toFixed(2)}
                 </Typography>
               </Alert>
+
+              {refundSuccess && (
+                <Alert severity="success" sx={{ mb: 2 }}>
+                  Refund processed successfully! The sale has been marked as refunded and inventory has been restored.
+                </Alert>
+              )}
 
               {refundError && (
                 <Alert severity="error" sx={{ mb: 2 }}>

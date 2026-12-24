@@ -40,7 +40,9 @@ const Login = () => {
   useEffect(() => {
     setMounted(true);
     if (isAuthenticated) {
-      navigate('/dashboard', { replace: true });
+      // Navigate to preserved route (from AuthWrapper) or dashboard as fallback
+      const from = location.state?.from || '/dashboard';
+      navigate(from, { replace: true });
     }
     // Check for success message from password reset
     if (location.state?.message) {

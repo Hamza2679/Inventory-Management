@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { checkAuthStatus } from '../store/slices/authSlice';
 import Splash from '../pages/Splash';
@@ -8,9 +8,11 @@ import Login from '../pages/Login';
 const AuthWrapper = ({ children }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated, isLoading, user } = useSelector((state) => state.auth);
   const hasCheckedAuth = useRef(false);
   const checkPromiseRef = useRef(null);
+  const hasRedirected = useRef(false);
 
   // Only check auth status once on mount (prevent StrictMode double-mounting)
   useEffect(() => {
@@ -27,12 +29,18 @@ const AuthWrapper = ({ children }) => {
     }
   }, [dispatch]);
 
-  // Navigate to login only after loading is complete and user is not authenticated
+  // Navigate to login only after loading is complete and user is confirmed unauthenticated
+  // Preserve the current route so user can return after login
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-        navigate('/login', { replace: true });
+    if (!isLoading && !isAuthenticated && !hasRedirected.current) {
+      hasRedirected.current = true;
+      // Preserve the current location so user can return after login
+      navigate('/login', { 
+        replace: true,
+        state: { from: location.pathname + location.search }
+      });
     }
-  }, [isLoading, isAuthenticated, navigate]);
+  }, [isLoading, isAuthenticated, navigate, location]);
 
   if (isLoading) {
     return <Splash />;

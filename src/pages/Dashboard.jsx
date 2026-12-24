@@ -56,19 +56,19 @@ const CACHE_DURATION = 5000; // 5 seconds cache to prevent duplicate requests
 
 const getCachedRequest = (key, requestFn) => {
   const now = Date.now();
-  
+
   // Initialize cache entry if it doesn't exist (for dynamic keys)
   if (!dashboardRequestCache[key]) {
     dashboardRequestCache[key] = { promise: null, timestamp: 0 };
   }
-  
+
   const cached = dashboardRequestCache[key];
-  
+
   // If there's a pending request, return it
   if (cached && cached.promise && (now - cached.timestamp) < CACHE_DURATION) {
     return cached.promise;
   }
-  
+
   // Create new request and cache it
   const promise = requestFn().finally(() => {
     // Clear cache after request completes
@@ -78,7 +78,7 @@ const getCachedRequest = (key, requestFn) => {
       }
     }, CACHE_DURATION);
   });
-  
+
   dashboardRequestCache[key] = { promise, timestamp: now };
   return promise;
 };
@@ -106,10 +106,10 @@ const Dashboard = () => {
     if (stockGraphLoadingRef.current) {
       return;
     }
-    
+
     try {
       stockGraphLoadingRef.current = true;
-      const data = await getCachedRequest('stockGraph', () => 
+      const data = await getCachedRequest('stockGraph', () =>
         apiService.getStockValueGraphData(12)
       );
       setStockGraphData(data);
@@ -128,24 +128,24 @@ const Dashboard = () => {
     if (activitiesLoadingRef.current) {
       return;
     }
-    
+
     try {
       activitiesLoadingRef.current = true;
       setLoadingActivities(true);
       // Get recent activity logs (last 10, sorted by most recent)
       // API returns { data: [...], pagination: {...} }, getActivityLogs extracts the data array
       // Use cached request to prevent duplicates
-      const data = await getCachedRequest('activities', () => 
+      const data = await getCachedRequest('activities', () =>
         apiService.getActivityLogs({ limit: 10, offset: 0 })
       );
-      
+
       // Log for debugging
       if (data && data.length > 0) {
         if (import.meta.env.DEV) {
           console.log('Sample activity log:', data[0]);
         }
       }
-      
+
       // Backend uses 'timestamp' field, sort by it descending (most recent first)
       const sorted = (Array.isArray(data) ? data : [])
         .map(activity => {
@@ -183,13 +183,13 @@ const Dashboard = () => {
     if (salesGraphLoadingRef.current) {
       return;
     }
-    
+
     try {
       salesGraphLoadingRef.current = true;
       const months = graphPeriod === 'daily' ? 1 : 12;
       // Create cache key that includes period to cache different periods separately
       const cacheKey = `salesGraph_${graphPeriod}_${months}`;
-      const data = await getCachedRequest(cacheKey, () => 
+      const data = await getCachedRequest(cacheKey, () =>
         apiService.getSalesGraphData(graphPeriod, months)
       );
       setSalesGraphData(data);
@@ -261,12 +261,12 @@ const Dashboard = () => {
       if (dashboardLoadingRef.current) {
         return;
       }
-      
+
       try {
         dashboardLoadingRef.current = true;
         setIsLoading(true);
         errorDetails = null;
-        
+
         // Set a maximum loading timeout (30 seconds) to prevent infinite loading
         loadingTimeout = setTimeout(() => {
           if (isMounted) {
@@ -275,7 +275,7 @@ const Dashboard = () => {
             dashboardLoadingRef.current = false;
           }
         }, 30000);
-        
+
         // Load dashboard summary and stock graph in parallel (sales graph loaded separately)
         // Use cached requests to prevent duplicates
         const [summary, stockGraph] = await Promise.allSettled([
@@ -394,16 +394,16 @@ const Dashboard = () => {
   const getActivityIcon = (activity) => {
     const action = (activity.action || activity.type || '').toUpperCase();
     const tableName = (activity.table_name || activity.entity_type || '').toLowerCase();
-    
+
     // Check custom stock actions first
     if (action === 'STOCK_ADD') return <Warehouse color="success" />;
     if (action === 'STOCK_REDUCE') return <Warehouse color="error" />;
-    
+
     // Check standard actions
     if (action === 'CREATE' || action === 'INSERT') return <Inventory2 color="success" />;
     if (action === 'UPDATE' || action === 'EDIT') return <Analytics color="warning" />;
     if (action === 'DELETE' || action === 'REMOVE') return <Warning color="error" />;
-    
+
     // Check table name for fallback icons
     if (tableName.includes('sale') || tableName.includes('transaction')) return <ShoppingCart color="success" />;
     if (tableName.includes('product')) return <Inventory2 color="primary" />;
@@ -412,17 +412,17 @@ const Dashboard = () => {
     if (tableName.includes('expense')) return <AttachMoney color="error" />;
     if (tableName.includes('brand')) return <Label color="secondary" />;
     if (tableName.includes('user')) return <Analytics color="primary" />;
-    
+
     return <Analytics color="action" />;
   };
 
   // Format time ago
   const formatTimeAgo = (dateString) => {
     if (!dateString) return 'Unknown time';
-    
+
     // Try to parse the date
     const date = new Date(dateString);
-    
+
     // Check if date is valid
     if (isNaN(date.getTime())) {
       if (import.meta.env.DEV) {
@@ -430,15 +430,15 @@ const Dashboard = () => {
       }
       return 'Unknown time';
     }
-    
+
     const now = new Date();
     const diffMs = now - date;
-    
+
     // Check if date is in the future (shouldn't happen, but handle it)
     if (diffMs < 0) {
       return 'Just now';
     }
-    
+
     const diffMins = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
@@ -454,7 +454,7 @@ const Dashboard = () => {
   const getActivityDescription = (activity) => {
     const action = (activity.action || activity.type || '').toUpperCase();
     const tableName = (activity.table_name || activity.entity_type || activity.entityType || '').toLowerCase();
-    
+
     // Map actions to user-friendly text
     const actionMap = {
       'CREATE': 'Created',
@@ -466,7 +466,7 @@ const Dashboard = () => {
       'EDIT': 'Updated',
       'REMOVE': 'Deleted',
     };
-    
+
     // Map table names to user-friendly text
     const tableNameMap = {
       'products': 'product',
@@ -478,26 +478,26 @@ const Dashboard = () => {
       'users': 'user',
       'expenses': 'expense',
     };
-    
+
     // Get user-friendly action text
     const actionText = actionMap[action] || action.charAt(0) + action.slice(1).toLowerCase();
-    
+
     // Get user-friendly table name
     const friendlyTableName = tableNameMap[tableName] || tableName;
-    
+
     // Build description
     if (action && tableName) {
       return `${actionText} ${friendlyTableName}`;
     }
-    
+
     if (action) {
       return actionText;
     }
-    
+
     if (tableName) {
       return `Activity on ${friendlyTableName}`;
     }
-    
+
     return 'Activity';
   };
 
@@ -511,18 +511,18 @@ const Dashboard = () => {
   // Format number with commas
   const formatNumber = (num) => {
     if (num === null || num === undefined) return '0';
-    return Number(num).toLocaleString('en-US', { 
-      minimumFractionDigits: 0, 
-      maximumFractionDigits: 2 
+    return Number(num).toLocaleString('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
     });
   };
 
   // Format currency with commas
   const formatCurrency = (num) => {
     if (num === null || num === undefined) return '0.00';
-    return Number(num).toLocaleString('en-US', { 
-      minimumFractionDigits: 2, 
-      maximumFractionDigits: 2 
+    return Number(num).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
     });
   };
 
@@ -532,18 +532,18 @@ const Dashboard = () => {
     setErrorMessage(null);
     setIsLoading(true);
     setDashboardData(null);
-    
+
     // Prevent concurrent retry requests
     if (dashboardLoadingRef.current) {
       return;
     }
-    
+
     try {
       dashboardLoadingRef.current = true;
       // Reload dashboard data (clear cache first to force fresh data)
       dashboardRequestCache.summary.promise = null;
       dashboardRequestCache.stockGraph.promise = null;
-      
+
       const [summary, stockGraph] = await Promise.allSettled([
         getCachedRequest('summary', () => apiService.getDashboardSummary()),
         getCachedRequest('stockGraph', () => apiService.getStockValueGraphData(12)),
@@ -592,8 +592,8 @@ const Dashboard = () => {
   }
 
   // Validate dashboard data before rendering
-  const isValidDashboardData = dashboardData && 
-    dashboardData.overview && 
+  const isValidDashboardData = dashboardData &&
+    dashboardData.overview &&
     typeof dashboardData.overview === 'object' &&
     !dashboardData._error;
 
@@ -613,8 +613,8 @@ const Dashboard = () => {
             </Typography>
           )}
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {errorMessage 
-              ? 'Please check your connection and try again.' 
+            {errorMessage
+              ? 'Please check your connection and try again.'
               : 'Please check your connection and try again.'}
           </Typography>
           {import.meta.env.DEV && (
@@ -623,16 +623,16 @@ const Dashboard = () => {
             </Typography>
           )}
           <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', mt: 3 }}>
-            <Button 
-              variant="contained" 
+            <Button
+              variant="contained"
               onClick={handleRetry}
               disabled={isLoading}
             >
               {isLoading ? 'Retrying...' : 'Retry'}
             </Button>
             {retryCount > 0 && (
-              <Button 
-                variant="outlined" 
+              <Button
+                variant="outlined"
                 onClick={() => window.location.reload()}
               >
                 Reload Page
@@ -678,16 +678,16 @@ const Dashboard = () => {
 
   // Safely extract data with validation
   const overview = dashboardData?.overview || {};
-  const recent_sales = Array.isArray(dashboardData?.recent_sales) 
-    ? dashboardData.recent_sales 
+  const recent_sales = Array.isArray(dashboardData?.recent_sales)
+    ? dashboardData.recent_sales
     : Array.isArray(dashboardData?.recentSales)
-    ? dashboardData.recentSales
-    : [];
+      ? dashboardData.recentSales
+      : [];
   const top_products = Array.isArray(dashboardData?.top_products)
     ? dashboardData.top_products
     : Array.isArray(dashboardData?.topProducts)
-    ? dashboardData.topProducts
-    : [];
+      ? dashboardData.topProducts
+      : [];
 
   // Use new explicit fields with backward compatibility fallback
   const thisMonth = overview?.this_month || {};
@@ -776,9 +776,9 @@ const Dashboard = () => {
                     <Typography variant="body2" color="text.secondary">
                       Gross Profit
                     </Typography>
-                    <Typography 
-                      variant="h6" 
-                      fontWeight="bold" 
+                    <Typography
+                      variant="h6"
+                      fontWeight="bold"
                       color={grossProfit >= 0 ? 'success.main' : 'error.main'}
                     >
                       Br {formatCurrency(grossProfit)}
@@ -801,9 +801,9 @@ const Dashboard = () => {
                     <Typography variant="body2" color="text.secondary">
                       Net Profit
                     </Typography>
-                    <Typography 
-                      variant="h6" 
-                      fontWeight="bold" 
+                    <Typography
+                      variant="h6"
+                      fontWeight="bold"
                       color={netProfit >= 0 ? 'success.main' : 'error.main'}
                     >
                       Br {formatCurrency(netProfit)}
@@ -914,7 +914,7 @@ const Dashboard = () => {
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={salesGraphData.data || []}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis 
+                <XAxis
                   dataKey="date_ethiopian_formatted"
                   tickFormatter={(value) => {
                     // If Ethiopian formatted date is available, use it
@@ -925,15 +925,15 @@ const Dashboard = () => {
                   }}
                 />
                 <YAxis />
-                <Tooltip 
+                <Tooltip
                   formatter={(value, name) => [value, name]}
                   labelFormatter={(label, payload) => {
                     if (!payload || !payload[0]) return label;
                     const data = payload[0].payload;
                     // Show Ethiopian date only
                     if (data.date_ethiopian_formatted) {
-                      return data.date_ethiopian_formatted.includes('EC') 
-                        ? data.date_ethiopian_formatted 
+                      return data.date_ethiopian_formatted.includes('EC')
+                        ? data.date_ethiopian_formatted
                         : `${data.date_ethiopian_formatted} EC`;
                     }
                     if (data.date_ethiopian) {
@@ -975,7 +975,7 @@ const Dashboard = () => {
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={stockGraphData.data || []}>
                 <CartesianGrid strokeDasharray="3 3" />
-                <XAxis 
+                <XAxis
                   dataKey="date_ethiopian_formatted"
                   tickFormatter={(value) => {
                     // If Ethiopian formatted date is available, use it
@@ -986,14 +986,14 @@ const Dashboard = () => {
                   }}
                 />
                 <YAxis />
-                <Tooltip 
+                <Tooltip
                   labelFormatter={(label, payload) => {
                     if (!payload || !payload[0]) return label;
                     const data = payload[0].payload;
                     // Show Ethiopian date only
                     if (data.date_ethiopian_formatted) {
-                      return data.date_ethiopian_formatted.includes('EC') 
-                        ? data.date_ethiopian_formatted 
+                      return data.date_ethiopian_formatted.includes('EC')
+                        ? data.date_ethiopian_formatted
                         : `${data.date_ethiopian_formatted} EC`;
                     }
                     if (data.date_ethiopian) {
@@ -1145,50 +1145,50 @@ const Dashboard = () => {
                   if (action === 'DELETE') return 'error';
                   return 'default';
                 };
-                
+
                 return (
-                <ListItem key={activity.id || index} sx={{ px: 0 }}>
-                  <ListItemIcon sx={{ minWidth: 40 }}>
-                    {getActivityIcon(activity)}
-                  </ListItemIcon>
-                  <ListItemText
-                    primary={
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                        <Typography variant="body1" fontWeight="medium">
-                          {getActivityDescription(activity)}
-                        </Typography>
-                        {activity.table_name && (
-                          <Chip 
-                            label={activity.table_name} 
-                            size="small" 
-                            variant="outlined"
-                            sx={{ height: 20, fontSize: '0.7rem' }}
-                          />
-                        )}
-                        {action && (
-                          <Chip 
-                            label={action} 
-                            size="small" 
-                            color={getActionColor(action)}
-                            sx={{ height: 20, fontSize: '0.7rem', ml: 0.5 }}
-                          />
-                        )}
-                      </Box>
-                    }
-                    secondary={
-                      <Box>
-                        <Typography variant="caption" color="text.secondary">
-                          {formatTimeAgo(activity.timestamp || activity.created_at || activity.createdAt || activity.date)}
-                        </Typography>
-                        {activity.user_name && (
-                          <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                            • by {activity.user_name}
+                  <ListItem key={activity.id || index} sx={{ px: 0 }}>
+                    <ListItemIcon sx={{ minWidth: 40 }}>
+                      {getActivityIcon(activity)}
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                          <Typography variant="body1" fontWeight="medium">
+                            {getActivityDescription(activity)}
                           </Typography>
-                        )}
-                      </Box>
-                    }
-                  />
-                </ListItem>
+                          {activity.table_name && (
+                            <Chip
+                              label={activity.table_name}
+                              size="small"
+                              variant="outlined"
+                              sx={{ height: 20, fontSize: '0.7rem' }}
+                            />
+                          )}
+                          {action && (
+                            <Chip
+                              label={action}
+                              size="small"
+                              color={getActionColor(action)}
+                              sx={{ height: 20, fontSize: '0.7rem', ml: 0.5 }}
+                            />
+                          )}
+                        </Box>
+                      }
+                      secondary={
+                        <Box>
+                          <Typography variant="caption" color="text.secondary">
+                            {formatTimeAgo(activity.timestamp || activity.created_at || activity.createdAt || activity.date)}
+                          </Typography>
+                          {activity.user_name && (
+                            <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                              • by {activity.user_name}
+                            </Typography>
+                          )}
+                        </Box>
+                      }
+                    />
+                  </ListItem>
                 );
               })}
             </List>

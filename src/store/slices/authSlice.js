@@ -2,10 +2,23 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import apiService from '../../services/api';
 import { User } from '../../models/User';
 import { getAccessToken } from '../../utils/tokenRefresh';
+import { AppConstants } from '../../utils/constants';
 
 // Request deduplication for auth checks
 let authCheckPromise = null;
 let isCheckingAuth = false;
+
+// Initialize auth state from localStorage tokens
+const getInitialAuthState = () => {
+  const hasToken = !!getAccessToken() || !!localStorage.getItem(AppConstants.TOKEN_KEY);
+  return {
+    user: null,
+    token: null,
+    isAuthenticated: hasToken, // Optimistically set to true if token exists
+    isLoading: hasToken, // Set to true if token exists to wait for auth check
+    error: null,
+  };
+};
 
 // Async thunks
 export const loginUser = createAsyncThunk(
@@ -93,13 +106,7 @@ export const logoutUser = createAsyncThunk('auth/logout', async () => {
 
 const authSlice = createSlice({
   name: 'auth',
-  initialState: {
-    user: null,
-    token: null,
-    isAuthenticated: false,
-    isLoading: false, // Start with false to skip loading screen
-    error: null,
-  },
+  initialState: getInitialAuthState(),
   reducers: {
     clearError: (state) => {
       state.error = null;

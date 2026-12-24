@@ -24,7 +24,7 @@ class ApiService {
 
     this.axios = axios.create({
       baseURL: this.baseURL,
-      timeout: 10000, // Reduced from 30s to 10s for faster failure
+      timeout: 30000, // 30 seconds - allows for slow connections and server cold starts
       headers: {
         'Content-Type': 'application/json',
       },
@@ -161,28 +161,58 @@ class ApiService {
       const statusCode = error.response.status;
       const data = error.response.data;
       
-      // In production, sanitize error messages to prevent information leakage
-      let message;
-      if (isProduction) {
-        // Generic messages for production
+      // Always prioritize server-provided error messages (even in production)
+      // This ensures users see helpful messages like "Invalid email or password" instead of generic ones
+      let message = data?.message || data?.error;
+      
+      // Extract validation errors if available
+      let validationErrors = null;
+      if (data?.errors) {
+        if (Array.isArray(data.errors)) {
+          validationErrors = data.errors.map(err => {
+            if (typeof err === 'string') return err;
+            return err.msg || err.message || JSON.stringify(err);
+          }).join(', ');
+        } else if (typeof data.errors === 'object') {
+          validationErrors = Object.entries(data.errors)
+            .map(([field, msg]) => {
+              const fieldName = field.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+              return `${fieldName}: ${msg}`;
+            })
+            .join(', ');
+        }
+      }
+      
+      // If we have a server message, use it (even in production)
+      if (message) {
+        // Append validation errors if they exist and aren't already in the message
+        if (validationErrors && !message.includes(validationErrors)) {
+          message = `${message}. ${validationErrors}`;
+        }
+      } else if (validationErrors) {
+        // If no main message but we have validation errors, use them
+        message = validationErrors;
+      } else {
+        // Fallback to generic messages only when server provides no message
         switch (statusCode) {
           case 400:
             message = 'Invalid request. Please check your input.';
             break;
           case 401:
-            message = 'Authentication required. Please login again.';
+            // For login/auth errors, use a user-friendly default
+            message = 'Invalid email or password. Please try again.';
             break;
           case 403:
-            message = 'Access denied. You do not have permission.';
+            message = 'Access denied. You do not have permission to perform this action.';
             break;
           case 404:
             message = 'Resource not found.';
             break;
           case 409:
-            message = 'Conflict. This resource already exists.';
+            message = 'This resource already exists. Please use a different value.';
             break;
           case 422:
-            message = 'Validation error. Please check your input.';
+            message = 'Validation error. Please check your input and try again.';
             break;
           case 429:
             message = 'Too many requests. Please try again later.';
@@ -192,20 +222,6 @@ class ApiService {
             break;
           default:
             message = 'An error occurred. Please try again.';
-        }
-      } else {
-        // Detailed messages for development
-        message = data?.message || data?.error || 'An error occurred';
-        
-        // If there are validation errors, include them
-        if (data?.errors && Array.isArray(data.errors)) {
-          const validationErrors = data.errors.map(err => err.msg || err.message || err).join(', ');
-          message = `${message}. ${validationErrors}`;
-        } else if (data?.errors && typeof data.errors === 'object') {
-          const validationErrors = Object.entries(data.errors)
-            .map(([field, msg]) => `${field}: ${msg}`)
-            .join(', ');
-          message = `${message}. ${validationErrors}`;
         }
       }
 
@@ -240,7 +256,25 @@ class ApiService {
           throw createHandledError(isProduction ? message : `Error ${statusCode}: ${message}`);
       }
     } else {
-      throw new Error(isProduction ? 'Network error. Please check your connection.' : `Network error: ${error.message}`);
+      // True network error (no response from server)
+      // This happens when: connection failed, timeout, CORS error, etc.
+      
+      // Check for actual timeout errors - axios uses ECONNABORTED code for timeouts
+      const isTimeout = error.code === 'ECONNABORTED' || 
+                       (error.message?.toLowerCase().includes('timeout') && !error.response);
+      
+      const networkMessage = isTimeout
+        ? 'Request timed out. Please check your connection and try again.'
+        : error.message?.includes('Network Error') || error.code === 'ERR_NETWORK'
+        ? 'Network error. Please check your internet connection and try again.'
+        : isProduction 
+        ? 'Network error. Please check your connection and try again.'
+        : `Network error: ${error.message}`;
+      
+      const networkError = new Error(networkMessage);
+      networkError.isNetworkError = true;
+      networkError.isTimeout = isTimeout;
+      throw networkError;
     }
   }
 
