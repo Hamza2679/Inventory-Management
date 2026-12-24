@@ -145,7 +145,7 @@ const Users = () => {
 
   return (
     <DashboardLayout>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3 }}>
         <Typography variant="h4" fontWeight="bold">
           Users
         </Typography>

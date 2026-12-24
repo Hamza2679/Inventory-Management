@@ -15,6 +15,7 @@ import {
   LightMode,
   Logout,
   MenuBook,
+  MoreHoriz,
   People,
   Person,
   PriceCheck,
@@ -132,6 +133,10 @@ const DashboardLayout = ({ children }) => {
     ...(isOwnerOrAdmin ? [{ label: 'Reports', icon: Assessment, path: '/reports' }] : []),
     { label: 'Profile', icon: Person, path: '/profile' },
   ];
+
+  // The bottom bar of phones has room for the pages used most; "More" opens the full menu
+  const bottomItems = ['/dashboard', '/products', '/sales', '/credits'].map((path) => menuItems.find((item) => item.path === path));
+  const isAt = (path) => location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -259,7 +264,7 @@ const DashboardLayout = ({ children }) => {
       <List sx={{ flexGrow: 1, overflow: 'auto' }}>
         {menuItems.map((item) => {
           const Icon = item.icon;
-          const isActive = location.pathname === item.path;
+          const isActive = isAt(item.path);
           return (
             <ListItem key={item.path} disablePadding>
               <ListItemButton
@@ -369,7 +374,7 @@ const DashboardLayout = ({ children }) => {
         sx={{
           width: { md: `calc(100% - ${drawerWidth}px)` },
           ml: { md: `${drawerWidth}px` },
-          zIndex: (theme) => theme.zIndex.drawer + 1,
+          zIndex: (theme) => ({ xs: theme.zIndex.appBar, md: theme.zIndex.drawer + 1 }),
         }}
       >
         <Toolbar>
@@ -453,10 +458,11 @@ const DashboardLayout = ({ children }) => {
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
-          width: { md: `calc(100% - ${drawerWidth}px)` },
-          mt: { xs: 7, md: 8 },
-          pb: { xs: 10, md: 3 },
+          minWidth: 0, // wide tables scroll in their own box instead of stretching the page
+          p: { xs: 2, md: 3 },
+          width: { xs: '100%', md: `calc(100% - ${drawerWidth}px)` },
+          mt: { xs: 7, sm: 8 },
+          pb: { xs: 'calc(80px + env(safe-area-inset-bottom))', md: 3 },
         }}
       >
         {children}
@@ -464,9 +470,10 @@ const DashboardLayout = ({ children }) => {
 
       {isMobile && (
         <BottomNavigation
-          value={menuItems.findIndex((item) => item.path === location.pathname)}
+          value={bottomItems.find((item) => isAt(item.path))?.path || 'more'}
           onChange={(event, newValue) => {
-            handleNavigation(menuItems[newValue].path);
+            if (newValue === 'more') setMobileOpen(true);
+            else handleNavigation(newValue);
           }}
           showLabels
           sx={{
@@ -474,21 +481,18 @@ const DashboardLayout = ({ children }) => {
             bottom: 0,
             left: 0,
             right: 0,
-            zIndex: (theme) => theme.zIndex.drawer + 1,
+            zIndex: (theme) => theme.zIndex.appBar,
+            height: 'auto',
+            pb: 'env(safe-area-inset-bottom)',
             borderTop: 1,
             borderColor: 'divider',
+            '& .MuiBottomNavigationAction-root': { minWidth: 0, px: 0.5, height: 56 },
           }}
         >
-          {menuItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <BottomNavigationAction
-                key={item.path}
-                label={item.label}
-                icon={<Icon />}
-              />
-            );
-          })}
+          {bottomItems.map(({ path, label, icon: Icon }) => (
+            <BottomNavigationAction key={path} value={path} label={label} icon={<Icon />} />
+          ))}
+          <BottomNavigationAction value="more" label="More" icon={<MoreHoriz />} />
         </BottomNavigation>
       )}
 

@@ -23,7 +23,6 @@ import {
   DialogTitle,
   DialogContent,
   DialogActions,
-  InputLabel,
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -35,11 +34,11 @@ import {
   Clear,
 } from '@mui/icons-material';
 import DashboardLayout from '../components/DashboardLayout';
+import ImagePicker from '../components/ImagePicker';
 import ImageModal from '../components/ImageModal';
 import { useGetProductsQuery, useDeleteProductMutation, useUpdateProductMutation } from '../store/api/productsApi';
 import { AppConstants } from '../utils/constants';
 import apiService from '../services/api';
-import { validateImageFile, sanitizeFilename } from '../utils/fileValidation';
 import { sortByLabel } from '../utils/sorting';
 
 const Products = () => {
@@ -278,34 +277,6 @@ const Products = () => {
     setProductError('');
   };
 
-  const handleProductImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      // Use file validation utility
-      const validation = validateImageFile(file);
-      
-      if (!validation.valid) {
-        setProductError(validation.errors[0]);
-        return;
-      }
-      
-      // Sanitize filename if needed
-      if (file.name !== sanitizeFilename(file.name)) {
-        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
-        setProductImageFile(sanitizedFile);
-      } else {
-        setProductImageFile(file);
-      }
-      
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProductImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
-      setProductError('');
-    }
-  };
-
   const handleProductSubmit = async () => {
     setProductError('');
 
@@ -378,7 +349,7 @@ const Products = () => {
 
   return (
     <DashboardLayout>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3 }}>
         <Typography variant="h4" fontWeight="bold">
           Products
         </Typography>
@@ -538,8 +509,9 @@ const Products = () => {
                   )}
                 </ListItemAvatar>
                 <ListItemText
+                  sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
                   primary={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1 }}>
                       <Typography variant="subtitle1" fontWeight="bold">
                         {product.name}
                       </Typography>
@@ -561,8 +533,8 @@ const Products = () => {
                     </>
                   }
                 />
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mr: 2 }}>
-                  <Typography variant="h6" color="primary" fontWeight="bold">
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 2 }, ml: 1, mr: { xs: 0, sm: 2 }, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  <Typography variant="h6" color="primary" fontWeight="bold" sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}>
                     Br {product.price?.toFixed(2) || '0.00'}
                   </Typography>
                   <IconButton
@@ -700,25 +672,16 @@ const Products = () => {
             </Grid>
 
             <Grid item xs={12}>
-              <InputLabel>Product Image</InputLabel>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/jpg,image/webp"
-                onChange={handleProductImageChange}
-                style={{ marginTop: 8, marginBottom: 16 }}
+              <ImagePicker
+                label="Product Image"
+                preview={productImagePreview}
+                onChange={(file, previewUrl) => {
+                  setProductImageFile(file);
+                  setProductImagePreview(previewUrl);
+                  setProductError('');
+                }}
+                onError={setProductError}
               />
-              {productImagePreview && (
-                <Box sx={{ mt: 2, mb: 2 }}>
-                  <img
-                    src={productImagePreview}
-                    alt="Preview"
-                    style={{ maxWidth: '200px', maxHeight: '200px', objectFit: 'contain' }}
-                  />
-                </Box>
-              )}
-              <Typography variant="caption" color="text.secondary">
-                Supported formats: PNG, JPEG, WebP. Max size: 5MB
-              </Typography>
             </Grid>
 
             {productError && (

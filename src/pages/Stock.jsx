@@ -519,7 +519,7 @@ const Stock = () => {
         imageUrl={selectedImage}
         productName={selectedImageProductName}
       />
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3 }}>
         <Typography variant="h4" fontWeight="bold">
           Stock Management
         </Typography>
@@ -674,7 +674,7 @@ const Stock = () => {
               const imageUrl = product?.image_url || product?.imageUrl;
               
               return (
-                <ListItem key={item.id}>
+                <ListItem key={item.id} sx={{ flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
                   <ListItemAvatar>
                     {imageUrl ? (
                       <Avatar 
@@ -705,8 +705,9 @@ const Stock = () => {
                     )}
                   </ListItemAvatar>
                   <ListItemText
+                    sx={{ flex: '1 1 0', minWidth: 0, overflowWrap: 'anywhere' }}
                     primary={
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1 }}>
                         <Typography variant="subtitle1" fontWeight="bold">
                           {getProductName(item.product_id)}
                         </Typography>
@@ -728,9 +729,10 @@ const Stock = () => {
                       </>
                     }
                   />
-                  <Box sx={{ display: 'flex', gap: 1, mr: 2 }}>
+                  <Box sx={{ display: 'flex', flexShrink: 0, gap: 1, pl: { xs: 7, sm: 2 }, pr: { xs: 0, sm: 2 }, width: { xs: '100%', sm: 'auto' } }}>
                     <Button
                       size="small"
+                      sx={{ px: { xs: 1.5, sm: 2.5 }, flex: { xs: 1, sm: 'none' } }}
                       variant="outlined"
                       color="success"
                       startIcon={<AddCircle />}
@@ -740,6 +742,7 @@ const Stock = () => {
                     </Button>
                     <Button
                       size="small"
+                      sx={{ px: { xs: 1.5, sm: 2.5 }, flex: { xs: 1, sm: 'none' } }}
                       variant="outlined"
                       color="error"
                       startIcon={<RemoveCircle />}

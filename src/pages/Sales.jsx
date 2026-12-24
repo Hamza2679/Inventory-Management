@@ -28,6 +28,7 @@ import {
   TextField,
   Typography
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
@@ -185,7 +186,7 @@ const Sales = () => {
 
   return (
     <DashboardLayout>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3 }}>
         <Typography variant="h4" fontWeight="bold">
           Sales
         </Typography>
@@ -319,15 +320,13 @@ const Sales = () => {
                 sx={{
                   flexWrap: { xs: 'wrap', sm: 'nowrap' },
                   ...(sale.isRefunded && {
-                    backgroundColor: 'error.light',
-                    opacity: 0.9,
+                    backgroundColor: (theme) => alpha(theme.palette.error.main, 0.08),
                     borderLeft: '4px solid',
                     borderLeftColor: 'error.main',
                     borderRadius: '4px',
                     mb: 0.5,
                     '&:hover': {
-                      backgroundColor: 'error.light',
-                      opacity: 1,
+                      backgroundColor: (theme) => alpha(theme.palette.error.main, 0.12),
                     },
                   }),
                 }}
@@ -338,7 +337,7 @@ const Sales = () => {
                   </Avatar>
                 </ListItemAvatar>
                 <ListItemText
-                  sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
+                  sx={{ flex: '1 1 0', minWidth: 0, overflowWrap: 'anywhere' }}
                   primaryTypographyProps={{ component: 'div' }}
                   secondaryTypographyProps={{ component: 'div' }}
                   primary={

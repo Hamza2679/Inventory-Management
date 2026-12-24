@@ -27,7 +27,6 @@ import {
     Grid,
     IconButton,
     InputAdornment,
-    InputLabel,
     Link,
     MenuItem,
     TextField,
@@ -38,11 +37,11 @@ import {
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
+import ImagePicker from '../components/ImagePicker';
 import { sortByLabel } from '../utils/sorting';
 import ImageModal from '../components/ImageModal';
 import apiService from '../services/api';
 import { AppConstants } from '../utils/constants';
-import { sanitizeFilename, validateImageFile } from '../utils/fileValidation';
 
 const Categories = () => {
   const theme = useTheme();
@@ -454,34 +453,6 @@ const Categories = () => {
     setCategoryError('');
   };
 
-  const handleCategoryImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      // Use file validation utility
-      const validation = validateImageFile(file);
-      
-      if (!validation.valid) {
-        setCategoryError(validation.errors[0]);
-        return;
-      }
-      
-      // Sanitize filename if needed
-      if (file.name !== sanitizeFilename(file.name)) {
-        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
-        setCategoryImageFile(sanitizedFile);
-      } else {
-        setCategoryImageFile(file);
-      }
-      
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setCategoryImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
-      setCategoryError('');
-    }
-  };
-
   const handleCategorySubmit = async () => {
     setCategoryError('');
 
@@ -597,34 +568,6 @@ const Categories = () => {
     setBrandError('');
   };
 
-  const handleBrandImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      // Use file validation utility
-      const validation = validateImageFile(file);
-      
-      if (!validation.valid) {
-        setBrandError(validation.errors[0]);
-        return;
-      }
-      
-      // Sanitize filename if needed
-      if (file.name !== sanitizeFilename(file.name)) {
-        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
-        setBrandImageFile(sanitizedFile);
-      } else {
-        setBrandImageFile(file);
-      }
-      
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setBrandImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
-      setBrandError('');
-    }
-  };
-
   const handleBrandSubmit = async () => {
     setBrandError('');
 
@@ -732,34 +675,6 @@ const Categories = () => {
       [name]: name === 'category_id' || name === 'brand_id' ? (value === '' ? '' : value) : value,
     }));
     setProductError('');
-  };
-
-  const handleProductImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      // Use file validation utility
-      const validation = validateImageFile(file);
-      
-      if (!validation.valid) {
-        setProductError(validation.errors[0]);
-        return;
-      }
-      
-      // Sanitize filename if needed
-      if (file.name !== sanitizeFilename(file.name)) {
-        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
-        setProductImageFile(sanitizedFile);
-      } else {
-        setProductImageFile(file);
-      }
-      
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setProductImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
-      setProductError('');
-    }
   };
 
   const handleProductSubmit = async () => {
@@ -1847,31 +1762,16 @@ const Categories = () => {
               />
             </Grid>
             <Grid item xs={12}>
-              <InputLabel>Category Image</InputLabel>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/jpg,image/webp"
-                onChange={handleCategoryImageChange}
-                style={{ marginTop: 8, marginBottom: 16 }}
+              <ImagePicker
+                label="Category Image"
+                preview={categoryImagePreview}
+                onChange={(file, previewUrl) => {
+                  setCategoryImageFile(file);
+                  setCategoryImagePreview(previewUrl);
+                  setCategoryError('');
+                }}
+                onError={setCategoryError}
               />
-              {categoryImagePreview && (
-                <Box sx={{ mt: 2, mb: 2 }}>
-                  <img
-                    src={categoryImagePreview}
-                    alt="Preview"
-                    style={{ 
-                      maxWidth: isMobile ? '100%' : '200px', 
-                      maxHeight: isMobile ? '200px' : '200px', 
-                      objectFit: 'contain',
-                      width: '100%',
-                      height: 'auto',
-                    }}
-                  />
-                </Box>
-              )}
-              <Typography variant="caption" color="text.secondary">
-                Supported formats: PNG, JPEG, WebP. Max size: 5MB
-              </Typography>
             </Grid>
             {categoryError && (
               <Grid item xs={12}>
@@ -1955,31 +1855,16 @@ const Categories = () => {
               />
             </Grid>
             <Grid item xs={12}>
-              <InputLabel>Brand Image</InputLabel>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/jpg,image/webp"
-                onChange={handleBrandImageChange}
-                style={{ marginTop: 8, marginBottom: 16 }}
+              <ImagePicker
+                label="Brand Image"
+                preview={brandImagePreview}
+                onChange={(file, previewUrl) => {
+                  setBrandImageFile(file);
+                  setBrandImagePreview(previewUrl);
+                  setBrandError('');
+                }}
+                onError={setBrandError}
               />
-              {brandImagePreview && (
-                <Box sx={{ mt: 2, mb: 2 }}>
-                  <img
-                    src={brandImagePreview}
-                    alt="Preview"
-                    style={{ 
-                      maxWidth: isMobile ? '100%' : '200px', 
-                      maxHeight: isMobile ? '200px' : '200px', 
-                      objectFit: 'contain',
-                      width: '100%',
-                      height: 'auto',
-                    }}
-                  />
-                </Box>
-              )}
-              <Typography variant="caption" color="text.secondary">
-                Supported formats: PNG, JPEG, WebP. Max size: 5MB
-              </Typography>
             </Grid>
             {brandError && (
               <Grid item xs={12}>
@@ -2136,31 +2021,16 @@ const Categories = () => {
             </Grid>
 
             <Grid item xs={12}>
-              <InputLabel>Product Image</InputLabel>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/jpg,image/webp"
-                onChange={handleProductImageChange}
-                style={{ marginTop: 8, marginBottom: 16 }}
+              <ImagePicker
+                label="Product Image"
+                preview={productImagePreview}
+                onChange={(file, previewUrl) => {
+                  setProductImageFile(file);
+                  setProductImagePreview(previewUrl);
+                  setProductError('');
+                }}
+                onError={setProductError}
               />
-              {productImagePreview && (
-                <Box sx={{ mt: 2, mb: 2 }}>
-                  <img
-                    src={productImagePreview}
-                    alt="Preview"
-                    style={{ 
-                      maxWidth: isMobile ? '100%' : '200px', 
-                      maxHeight: isMobile ? '200px' : '200px', 
-                      objectFit: 'contain',
-                      width: '100%',
-                      height: 'auto',
-                    }}
-                  />
-                </Box>
-              )}
-              <Typography variant="caption" color="text.secondary">
-                Supported formats: PNG, JPEG, WebP. Max size: 5MB
-              </Typography>
             </Grid>
 
             {productError && (

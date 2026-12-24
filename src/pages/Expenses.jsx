@@ -324,7 +324,7 @@ const Expenses = () => {
 
   return (
     <DashboardLayout>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3 }}>
         <Typography variant="h4" fontWeight="bold">
           Expenses
         </Typography>
@@ -508,8 +508,9 @@ const Expenses = () => {
                   </Avatar>
                 </ListItemAvatar>
                 <ListItemText
+                  sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
                   primary={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1 }}>
                       <Typography variant="subtitle1" fontWeight="bold">
                         {expense.type}
                       </Typography>
@@ -538,8 +539,8 @@ const Expenses = () => {
                     </>
                   }
                 />
-                <Box sx={{ textAlign: 'right', mr: 2 }}>
-                  <Typography variant="h6" color="error.main" fontWeight="bold">
+                <Box sx={{ textAlign: 'right', ml: 1, mr: { xs: 0.5, sm: 2 }, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  <Typography variant="h6" color="error.main" fontWeight="bold" sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}>
                     Br {expense.amount?.toFixed(2) || '0.00'}
                   </Typography>
                 </Box>

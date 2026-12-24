@@ -9,7 +9,6 @@ import {
   Grid,
   Alert,
   CircularProgress,
-  InputLabel,
   InputAdornment,
   Dialog,
   DialogTitle,
@@ -17,9 +16,9 @@ import {
   DialogActions,
 } from '@mui/material';
 import DashboardLayout from '../components/DashboardLayout';
+import ImagePicker from '../components/ImagePicker';
 import { useCreateProductMutation } from '../store/api/productsApi';
 import apiService from '../services/api';
-import { validateImageFile, sanitizeFilename } from '../utils/fileValidation';
 import { AppConstants } from '../utils/constants';
 import { sortByLabel } from '../utils/sorting';
 
@@ -158,35 +157,6 @@ const AddProduct = () => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     setErrorMessage('');
-  };
-
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      // Use file validation utility
-      const validation = validateImageFile(file);
-      
-      if (!validation.valid) {
-        setErrorMessage(validation.errors[0]);
-        return;
-      }
-      
-      // Sanitize filename if needed
-      if (file.name !== sanitizeFilename(file.name)) {
-        // Create a new File object with sanitized name
-        const sanitizedFile = new File([file], sanitizeFilename(file.name), { type: file.type });
-        setImageFile(sanitizedFile);
-      } else {
-        setImageFile(file);
-      }
-      
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result);
-      };
-      reader.readAsDataURL(file);
-      setErrorMessage('');
-    }
   };
 
   const handleSubmit = async () => {
@@ -381,25 +351,16 @@ const AddProduct = () => {
             </Grid>
 
             <Grid item xs={12}>
-              <InputLabel>Product Image</InputLabel>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/jpg,image/webp"
-                onChange={handleImageChange}
-                style={{ marginTop: 8, marginBottom: 16 }}
+              <ImagePicker
+                label="Product Image"
+                preview={imagePreview}
+                onChange={(file, previewUrl) => {
+                  setImageFile(file);
+                  setImagePreview(previewUrl);
+                  setErrorMessage('');
+                }}
+                onError={setErrorMessage}
               />
-              {imagePreview && (
-                <Box sx={{ mt: 2, mb: 2 }}>
-                  <img
-                    src={imagePreview}
-                    alt="Preview"
-                    style={{ maxWidth: '200px', maxHeight: '200px', objectFit: 'contain' }}
-                  />
-                </Box>
-              )}
-              <Typography variant="caption" color="text.secondary">
-                Supported formats: PNG, JPEG, WebP. Max size: 5MB
-              </Typography>
             </Grid>
 
             {errorMessage && (
