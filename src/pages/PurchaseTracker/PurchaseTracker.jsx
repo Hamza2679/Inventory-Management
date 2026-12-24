@@ -8,6 +8,7 @@ import {
   Remove,
   Search,
   Visibility,
+  VisibilityOff,
 } from '@mui/icons-material';
 import {
   Alert,
@@ -39,6 +40,7 @@ import DashboardLayout from '../../components/DashboardLayout';
 import purchaseTrackerApi from '../../services/purchaseTrackerApi';
 import logger from '../../utils/logger';
 import { sortByLabel } from '../../utils/sorting';
+import { splitTrackerItems } from '../../utils/trackerItems';
 import './PurchaseTracker.css';
 
 const emptyForm = { name: '', quantity: '', purchasePrice: '' };
@@ -149,6 +151,7 @@ function PurchaseTracker() {
   const [history, setHistory] = useState([]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [showHidden, setShowHidden] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
   const [historyFilter, setHistoryFilter] = useState('all');
   const [loading, setLoading] = useState(true);
@@ -160,6 +163,7 @@ function PurchaseTracker() {
   const [view, setView] = useState('items');
   const operationRef = useRef(false);
   const initialLoadRef = useRef(false);
+  const emptyItemsRef = useRef(null);
 
   const loadData = async (trigger = 'initial-load', actionId = createDebugActionId()) => {
     logDebug('LOAD START', { actionId, trigger, timestamp: debugTimestamp(), callPath: 'PurchaseTracker.loadData' });
@@ -194,11 +198,20 @@ function PurchaseTracker() {
     return () => logDebug('COMPONENT UNMOUNT', { timestamp: debugTimestamp(), callPath: 'PurchaseTracker' });
   }, []);
 
-  const visibleItems = useMemo(() => sortByLabel(items.filter((item) => {
-    const matchesSearch = item.name.toLowerCase().includes(search.trim().toLowerCase());
-    const matchesFilter = filter === 'all' || Number(item.currentQuantity) <= 10;
-    return matchesSearch && matchesFilter;
-  })), [items, search, filter]);
+  const shownItems = useMemo(() => {
+    const result = splitTrackerItems(items, { search, filter, showHidden });
+    return { ...result, inStock: sortByLabel(result.inStock), empty: sortByLabel(result.empty) };
+  }, [items, search, filter, showHidden]);
+  const nothingShown = shownItems.inStock.length === 0 && shownItems.empty.length === 0;
+
+  // The empty items come after the others, so go to them when they are opened
+  useEffect(() => {
+    if (showHidden) emptyItemsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [showHidden]);
+
+  // Say where an item went when it leaves the list
+  const hiddenNote = (leftQuantity) => leftQuantity === 0 && !showHidden && !search.trim()
+    ? ' It has quantity 0, so it is now under "Show hidden items".' : '';
 
   const historyActions = useMemo(() => sortByLabel(Array.from(new Set(history.map((entry) => entry.action).filter(Boolean)))), [history]);
   const visibleHistory = useMemo(() => {
@@ -268,7 +281,7 @@ function PurchaseTracker() {
       const data = { name: form.name.trim(), quantity };
       if (quantity > 0) data.purchasePrice = purchasePrice;
       logDebug('HANDLER END', { actionId, action: actionName, result: 'mutation-started', timestamp: debugTimestamp(), callPath: 'PurchaseTracker.submitItem' });
-      return mutate(() => purchaseTrackerApi.createItem(data, { action: actionName, actionId, callPath: 'PurchaseTracker.submitItem -> createItem' }), 'Tracker item created.', { actionId, actionName, itemId, quantity });
+      return mutate(() => purchaseTrackerApi.createItem(data, { action: actionName, actionId, callPath: 'PurchaseTracker.submitItem -> createItem' }), `Tracker item created.${hiddenNote(quantity)}`, { actionId, actionName, itemId, quantity });
     }
     if (type === 'rename') {
       logDebug('HANDLER END', { actionId, action: actionName, result: 'mutation-started', timestamp: debugTimestamp(), callPath: 'PurchaseTracker.submitItem' });
@@ -283,7 +296,7 @@ function PurchaseTracker() {
       return setPageError('Cannot remove more than the available quantity.');
     }
     logDebug('HANDLER END', { actionId, action: actionName, result: 'mutation-started', timestamp: debugTimestamp(), callPath: 'PurchaseTracker.submitItem' });
-    return mutate(() => purchaseTrackerApi.removeQuantity(dialog.item.id, { quantity }, { action: actionName, actionId, callPath: 'PurchaseTracker.submitItem -> removeQuantity' }), 'Quantity removed.', { actionId, actionName, itemId, quantity });
+    return mutate(() => purchaseTrackerApi.removeQuantity(dialog.item.id, { quantity }, { action: actionName, actionId, callPath: 'PurchaseTracker.submitItem -> removeQuantity' }), `Quantity removed.${hiddenNote(Number(dialog.item.currentQuantity) - quantity)}`, { actionId, actionName, itemId, quantity });
   };
 
   const openDetails = async (item) => {
@@ -349,6 +362,12 @@ function PurchaseTracker() {
     setView(nextView);
   };
 
+  const renderItem = (item) => {
+    const status = stockStatus(item.currentQuantity);
+    const latestPurchasePrice = getLatestPurchasePrice(item);
+    return <Card className="tracker-item-card" key={item.id}><CardContent><Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}><Box sx={{ minWidth: 0 }}><Typography variant="h6" noWrap title={item.name}>{item.name}</Typography><Chip size="small" label={status.label} color={status.color} /></Box></Stack><Box className="tracker-item-metrics"><Box><Typography className="tracker-metric-value" variant="h4">{formatNumber(item.currentQuantity)}</Typography><Typography className="tracker-metric-label" variant="caption">Total quantity</Typography></Box><Box><Typography className="tracker-metric-value" variant="h6">{latestPurchasePrice != null ? `${formatNumber(latestPurchasePrice)} ETB` : 'Not available'}</Typography><Typography className="tracker-metric-label" variant="caption">Latest purchase price</Typography></Box></Box></CardContent><CardActions className="tracker-item-actions"><Tooltip title="View details"><IconButton aria-label={`View ${item.name}`} onClick={() => openDetails(item)}><Visibility /></IconButton></Tooltip><Tooltip title="Add quantity"><IconButton aria-label={`Add quantity to ${item.name}`} color="success" onClick={() => openDialog('add', item)}><Add /></IconButton></Tooltip><Tooltip title="Remove quantity"><IconButton aria-label={`Remove quantity from ${item.name}`} color="warning" onClick={() => openDialog('remove', item)}><Remove /></IconButton></Tooltip><Tooltip title="Rename"><IconButton aria-label={`Rename ${item.name}`} onClick={() => openDialog('rename', item)}><Edit /></IconButton></Tooltip><Tooltip title="Delete"><IconButton aria-label={`Delete ${item.name}`} color="error" onClick={() => deleteItem(item)} disabled={operation === `delete-${item.id}`}><Delete /></IconButton></Tooltip></CardActions></Card>;
+  };
+
   return (
     <DashboardLayout>
       <Box className="purchase-tracker-page">
@@ -365,12 +384,23 @@ function PurchaseTracker() {
           <SummaryCard label="Total units" value={formatNumber(summary.totalUnits)} accent="#10B981" />
           <SummaryCard label="Total stock value" value={`${formatNumber(summary.totalValue)} ETB`} accent="#F59E0B" />
         </Box>
-        {view === 'items' && <Card className="tracker-toolbar"><CardContent><Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="space-between"><TextField value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tracker items" fullWidth InputProps={{ startAdornment: <InputAdornment position="start"><Search /></InputAdornment> }} /><ToggleButtonGroup value={filter} exclusive onChange={(event, value) => value && setFilter(value)} size="small"><ToggleButton value="all">All</ToggleButton><ToggleButton value="attention">Needs attention</ToggleButton></ToggleButtonGroup></Stack></CardContent></Card>}
-        {view === 'items' && (loading ? <Box className="tracker-loading"><CircularProgress /><Typography color="text.secondary">Loading tracker items...</Typography></Box> : visibleItems.length === 0 ? <Card><CardContent sx={{ textAlign: 'center', py: 6 }}><Inventory2 color="disabled" sx={{ fontSize: 48 }} /><Typography variant="h6" sx={{ mt: 1 }}>{items.length ? 'No matching items' : 'No tracker items yet'}</Typography><Typography color="text.secondary">{items.length ? 'Try a different search or filter.' : 'Add your first independent purchase tracker item.'}</Typography></CardContent></Card> : <Box className="tracker-items-grid">{visibleItems.map((item) => {
-          const status = stockStatus(item.currentQuantity);
-          const latestPurchasePrice = getLatestPurchasePrice(item);
-          return <Card className="tracker-item-card" key={item.id}><CardContent><Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}><Box sx={{ minWidth: 0 }}><Typography variant="h6" noWrap title={item.name}>{item.name}</Typography><Chip size="small" label={status.label} color={status.color} /></Box></Stack><Box className="tracker-item-metrics"><Box><Typography className="tracker-metric-value" variant="h4">{formatNumber(item.currentQuantity)}</Typography><Typography className="tracker-metric-label" variant="caption">Total quantity</Typography></Box><Box><Typography className="tracker-metric-value" variant="h6">{latestPurchasePrice != null ? `${formatNumber(latestPurchasePrice)} ETB` : 'Not available'}</Typography><Typography className="tracker-metric-label" variant="caption">Latest purchase price</Typography></Box></Box></CardContent><CardActions className="tracker-item-actions"><Tooltip title="View details"><IconButton aria-label={`View ${item.name}`} onClick={() => openDetails(item)}><Visibility /></IconButton></Tooltip><Tooltip title="Add quantity"><IconButton aria-label={`Add quantity to ${item.name}`} color="success" onClick={() => openDialog('add', item)}><Add /></IconButton></Tooltip><Tooltip title="Remove quantity"><IconButton aria-label={`Remove quantity from ${item.name}`} color="warning" onClick={() => openDialog('remove', item)}><Remove /></IconButton></Tooltip><Tooltip title="Rename"><IconButton aria-label={`Rename ${item.name}`} onClick={() => openDialog('rename', item)}><Edit /></IconButton></Tooltip><Tooltip title="Delete"><IconButton aria-label={`Delete ${item.name}`} color="error" onClick={() => deleteItem(item)} disabled={operation === `delete-${item.id}`}><Delete /></IconButton></Tooltip></CardActions></Card>;
-        })}</Box>)}
+        {view === 'items' && <Card className="tracker-toolbar"><CardContent><Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="space-between"><TextField value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tracker items" fullWidth InputProps={{ startAdornment: <InputAdornment position="start"><Search /></InputAdornment> }} /><ToggleButtonGroup value={filter} exclusive onChange={(event, value) => value && setFilter(value)} size="small"><ToggleButton value="all">All</ToggleButton><ToggleButton value="attention">Needs attention</ToggleButton></ToggleButtonGroup></Stack>
+          {!loading && !search.trim() && shownItems.emptyCount > 0 && (
+            <Button size="small" sx={{ mt: 2 }} startIcon={showHidden ? <VisibilityOff /> : <Visibility />} onClick={() => setShowHidden((shown) => !shown)}>
+              {showHidden ? 'Hide items with quantity 0' : `Show hidden items (${shownItems.hiddenCount})`}
+            </Button>
+          )}
+        </CardContent></Card>}
+        {view === 'items' && (loading ? <Box className="tracker-loading"><CircularProgress /><Typography color="text.secondary">Loading tracker items...</Typography></Box> : nothingShown ? <Card><CardContent sx={{ textAlign: 'center', py: 6 }}><Inventory2 color="disabled" sx={{ fontSize: 48 }} /><Typography variant="h6" sx={{ mt: 1 }}>{shownItems.hiddenCount ? 'Only hidden items here' : items.length ? 'No matching items' : 'No tracker items yet'}</Typography><Typography color="text.secondary">{shownItems.hiddenCount ? 'These items have quantity 0. Press "Show hidden items" to see them.' : items.length ? 'Try a different search or filter.' : 'Add your first independent purchase tracker item.'}</Typography></CardContent></Card> : <>
+          {shownItems.inStock.length > 0 && <Box className="tracker-items-grid">{shownItems.inStock.map(renderItem)}</Box>}
+          {shownItems.empty.length > 0 && <>
+            <Stack ref={emptyItemsRef} className="tracker-empty-heading" direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+              <Typography variant="h6">Quantity 0 ({shownItems.empty.length})</Typography>
+              {showHidden && !search.trim() && <Button size="small" startIcon={<VisibilityOff />} onClick={() => setShowHidden(false)}>Hide</Button>}
+            </Stack>
+            <Box className="tracker-items-grid">{shownItems.empty.map(renderItem)}</Box>
+          </>}
+        </>)}
         {view === 'history' && <>
           <Card className="tracker-toolbar"><CardContent><Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}><TextField value={historySearch} onChange={(event) => setHistorySearch(event.target.value)} placeholder="Search history" fullWidth InputProps={{ startAdornment: <InputAdornment position="start"><Search /></InputAdornment> }} /><TextField select label="Action" value={historyFilter} onChange={(event) => setHistoryFilter(event.target.value)} sx={{ minWidth: { sm: 190 } }}><MenuItem value="all">All actions</MenuItem>{historyActions.map((action) => <MenuItem key={action} value={action}>{action}</MenuItem>)}</TextField></Stack></CardContent></Card>
           <Card className="tracker-history-panel"><CardContent><Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}><History color="primary" /><Box><Typography variant="h6">Tracker history</Typography><Typography variant="body2" color="text.secondary">A record of every quantity and price change.</Typography></Box></Stack>{visibleHistory.length === 0 ? <Typography color="text.secondary" sx={{ py: 4 }}>{history.length ? 'No history matches these filters.' : 'No tracker activity yet.'}</Typography> : visibleHistory.map((entry) => <Box className="tracker-history-row" key={entry.id}><Chip size="small" label={entry.action} color={entry.action === 'REMOVED' ? 'warning' : entry.action === 'EDITED' ? 'info' : 'success'} /><Box><Typography variant="body2" fontWeight={600}>{entry.itemName}</Typography><Typography variant="body2">{entry.detail || `${entry.action.toLowerCase()} ${formatNumber(entry.quantity)} units`}</Typography><Typography variant="caption" color="text.secondary">{entry.purchasePrice != null ? `${formatNumber(entry.purchasePrice)} ETB · ` : ''}{formatDate(entry.createdAt)}</Typography></Box></Box>)}</CardContent></Card>
