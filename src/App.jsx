@@ -6,6 +6,7 @@ import AddProduct from './pages/AddProduct';
 import AddSale from './pages/AddSale';
 import AddUser from './pages/AddUser';
 import Categories from './pages/Categories';
+import Credits from './pages/Credits/Credits';
 import Dashboard from './pages/Dashboard';
 import Expenses from './pages/Expenses';
 import ForgotPassword from './pages/ForgotPassword';
@@ -86,6 +87,14 @@ const App = () => {
         element={
           <AuthWrapper>
             <AddSale />
+          </AuthWrapper>
+        }
+      />
+      <Route
+        path="/credits"
+        element={
+          <AuthWrapper>
+            <Credits />
           </AuthWrapper>
         }
       />

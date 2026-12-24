@@ -4,6 +4,7 @@ import {
   Category,
   Inventory2,
   Label,
+  MenuBook,
   ShoppingCart,
   TrendingDown,
   TrendingUp,
@@ -38,6 +39,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useNavigate } from 'react-router-dom';
 import DashboardCard from '../components/DashboardCard';
 import DashboardLayout from '../components/DashboardLayout';
 import DateDisplay from '../components/DateDisplay';
@@ -84,6 +86,7 @@ const getCachedRequest = (key, requestFn) => {
 };
 
 const Dashboard = () => {
+  const navigate = useNavigate();
   const { isOwnerOrAdmin } = useRole();
   const [dashboardData, setDashboardData] = useState(null);
   const [salesGraphData, setSalesGraphData] = useState(null);
@@ -742,6 +745,24 @@ const Dashboard = () => {
           </Grid>
         )}
       </Grid>
+
+      {/* Goods customers still have to pay for */}
+      {isOwnerOrAdmin && overview?.outstanding_credit?.open_count > 0 && (
+        <Card sx={{ mb: 3 }}>
+          <CardContent sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
+            <MenuBook sx={{ color: 'warning.main', fontSize: 32 }} />
+            <Box sx={{ flexGrow: 1 }}>
+              <Typography variant="h6" fontWeight="bold">
+                Credit not paid yet: Br {formatCurrency(overview.outstanding_credit.balance)}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {overview.outstanding_credit.customer_count} customer(s). Not part of sales or profit until fully paid.
+              </Typography>
+            </Box>
+            <Button onClick={() => navigate('/credits')}>Open</Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* This Month Summary - Owner/Admin only */}
       {isOwnerOrAdmin && overview?.this_month && (

@@ -14,6 +14,7 @@ import {
   LocalShipping,
   LightMode,
   Logout,
+  MenuBook,
   People,
   Person,
   PriceCheck,
@@ -123,6 +124,7 @@ const DashboardLayout = ({ children }) => {
     { label: 'Stock', icon: Warehouse, path: '/stock' },
     { label: 'Purchase Tracker', icon: LocalShipping, path: '/purchase-tracker' },
     { label: 'Sales', icon: ShoppingCart, path: '/sales' },
+    { label: 'Credit', icon: MenuBook, path: '/credits' },
     { label: 'Expenses', icon: Receipt, path: '/expenses' },
     // Users - Owner/Admin only
     ...(isOwnerOrAdmin ? [{ label: 'Users', icon: People, path: '/users' }] : []),

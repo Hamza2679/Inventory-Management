@@ -17,20 +17,34 @@ import {
   TableHead,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { nanoid } from '@reduxjs/toolkit';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
+import DayChoice from '../components/DayChoice';
 import ImageModal from '../components/ImageModal';
 import apiService from '../services/api';
 import { useGetProductsQuery } from '../store/api/productsApi';
+import { useCreateCreditMutation } from '../store/api/creditsApi';
 import { useCreateSaleMutation } from '../store/api/salesApi';
+import { ethiopianBusinessDay } from '../utils/businessDate';
+import { ethiopianToGregorianString } from '../utils/ethiopianDate';
 import { sortByLabel } from '../utils/sorting';
 
 const AddSale = () => {
   const navigate = useNavigate();
-  const [createSale, { isLoading, error }] = useCreateSaleMutation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isCredit = searchParams.get('credit') === '1';
+  const [createSale, { isLoading: isSavingSale }] = useCreateSaleMutation();
+  const [createCredit, { isLoading: isSavingCredit }] = useCreateCreditMutation();
+  const isLoading = isSavingSale || isSavingCredit;
+  const [paidNow, setPaidNow] = useState('');
+  // The same credit sent twice (double click, lost connection) is saved once
+  const [requestId] = useState(() => nanoid());
   
   // Sale items array - stores all products in the sale
   const [saleItems, setSaleItems] = useState([]);
@@ -48,6 +62,9 @@ const AddSale = () => {
     customer_contact: '',
   });
   
+  // Day of the sale in the Ethiopian calendar; '' means today
+  const [saleDay, setSaleDay] = useState('');
+
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [imageModalOpen, setImageModalOpen] = useState(false);
@@ -283,6 +300,31 @@ const AddSale = () => {
     setSaleItems(prev => prev.filter((_, i) => i !== index));
   };
 
+  const submitCredit = async () => {
+    const customerName = customerInfo.customer_name.trim();
+    if (customerName.length < 2) {
+      setErrorMessage('Please write the customer name. It is needed for credit.');
+      return;
+    }
+    if (Number(paidNow || 0) < 0 || Number(paidNow || 0) >= grandTotal) {
+      setErrorMessage('If everything is paid now, choose "Paid" instead of "On credit"');
+      return;
+    }
+    try {
+      const credit = await createCredit({
+        request_id: requestId,
+        customer_name: customerName,
+        customer_contact: customerInfo.customer_contact.trim(),
+        paid_now: Number(paidNow || 0),
+        ...(saleDay && { taken_on: ethiopianToGregorianString(saleDay) }),
+        items: saleItems.map((item) => ({ product_id: item.product_id, quantity: item.quantity, price: item.sale_price })),
+      }).unwrap();
+      navigate(`/credits?credit=${credit.id}`);
+    } catch (err) {
+      setErrorMessage(err?.data?.message || 'The connection was lost. Please try again; it will not be saved twice.');
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
@@ -293,9 +335,18 @@ const AddSale = () => {
       return;
     }
 
-    try {
-      let saleData;
+    if (saleDay > ethiopianBusinessDay()) {
+      setErrorMessage('The date cannot be in the future');
+      return;
+    }
 
+    if (isCredit) {
+      await submitCredit();
+      return;
+    }
+
+    let saleData;
+    try {
       // Determine format: single product (backward compatible) or multiple products
       if (saleItems.length === 1) {
         // Single product format (backward compatible)
@@ -323,6 +374,10 @@ const AddSale = () => {
         saleData.customer_contact = customerInfo.customer_contact.trim();
       }
 
+      if (saleDay) {
+        saleData.sale_date = ethiopianToGregorianString(saleDay);
+      }
+
       await createSale(saleData).unwrap();
       navigate('/sales');
     } catch (err) {
@@ -332,7 +387,7 @@ const AddSale = () => {
       // If error contains details about which product failed, include that
       if (err?.data?.errors) {
         const errorDetails = Array.isArray(err.data.errors) 
-          ? err.data.errors.join(', ')
+          ? err.data.errors.map((item) => item?.msg || item).join(', ')
           : typeof err.data.errors === 'object'
           ? JSON.stringify(err.data.errors)
           : err.data.errors;
@@ -383,7 +438,7 @@ const AddSale = () => {
           Back to Sales
         </Button>
         <Typography variant="h4" fontWeight="bold">
-          Record New Sale
+          {isCredit ? 'New Credit' : 'Record New Sale'}
         </Typography>
       </Box>
 
@@ -767,21 +822,73 @@ const AddSale = () => {
               </Grid>
             )}
 
+            {/* Paid or on credit */}
+            <Grid item xs={12} md={6}>
+              <Typography variant="subtitle1" fontWeight="bold" sx={{ mb: 1 }}>
+                Payment
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                color="primary"
+                value={isCredit ? 'credit' : 'paid'}
+                onChange={(event, value) => {
+                  if (!value) return;
+                  setErrorMessage('');
+                  setSearchParams(value === 'credit' ? { credit: '1' } : {}, { replace: true });
+                }}
+                aria-label="Payment"
+              >
+                <ToggleButton value="paid">Paid</ToggleButton>
+                <ToggleButton value="credit">On credit (ብድር)</ToggleButton>
+              </ToggleButtonGroup>
+              {isCredit && (
+                <>
+                  <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>
+                    The goods leave the stock now. It becomes a sale on the day it is fully paid.
+                  </Typography>
+                  <TextField
+                    fullWidth
+                    label="Paid now (optional)"
+                    type="number"
+                    value={paidNow}
+                    onChange={(e) => {
+                      setPaidNow(e.target.value);
+                      setErrorMessage('');
+                    }}
+                    inputProps={{ min: 0, step: 'any', inputMode: 'decimal' }}
+                    InputProps={{ startAdornment: <Typography sx={{ mr: 1 }}>Br</Typography> }}
+                  />
+                </>
+              )}
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <DayChoice
+                title={isCredit ? 'Date the goods were taken' : 'Sale date'}
+                sentence={isCredit ? 'This credit will be saved on' : 'This sale will be saved on'}
+                value={saleDay}
+                onChange={(day) => {
+                  setSaleDay(day);
+                  setErrorMessage('');
+                }}
+              />
+            </Grid>
+
             {/* Customer Information */}
             <Grid item xs={12}>
               <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>
-                Customer Information (Optional)
+                Customer Information{isCredit ? '' : ' (Optional)'}
               </Typography>
             </Grid>
 
             <Grid item xs={12} md={6}>
               <TextField
                 fullWidth
-                label="Customer Name (Optional)"
+                label={isCredit ? 'Customer Name *' : 'Customer Name (Optional)'}
                 name="customer_name"
                 value={customerInfo.customer_name}
                 onChange={handleCustomerInfoChange}
-                helperText="Leave blank if customer information is not available"
+                helperText={isCredit ? 'Needed for credit' : 'Leave blank if customer information is not available'}
               />
             </Grid>
 
@@ -803,14 +910,6 @@ const AddSale = () => {
               </Grid>
             )}
 
-            {error && (
-              <Grid item xs={12}>
-                <Alert severity="error">
-                  {error?.data?.message || error?.message || 'Failed to create sale'}
-                </Alert>
-              </Grid>
-            )}
-
             <Grid item xs={12}>
               <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
                 <Button
@@ -826,7 +925,7 @@ const AddSale = () => {
                   startIcon={isLoading ? <CircularProgress size={20} /> : <Save />}
                   disabled={isLoading}
                 >
-                  {isLoading ? 'Recording...' : 'Record Sale'}
+                  {isLoading ? 'Recording...' : isCredit ? 'Save Credit' : 'Record Sale'}
                 </Button>
               </Box>
             </Grid>
