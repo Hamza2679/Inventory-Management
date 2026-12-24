@@ -11,12 +11,16 @@ import {
   Fade,
   Zoom,
   CircularProgress,
+  IconButton,
+  InputAdornment,
 } from '@mui/material';
 import { 
   Lock, 
   Inventory2, 
   ArrowBack, 
-  CheckCircle 
+  CheckCircle,
+  Visibility,
+  VisibilityOff
 } from '@mui/icons-material';
 import apiService from '../services/api';
 import PasswordInput from '../components/PasswordInput';

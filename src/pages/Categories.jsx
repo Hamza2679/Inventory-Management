@@ -36,7 +36,7 @@ import {
     useTheme,
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import DashboardLayout from '../components/DashboardLayout';
 import { sortByLabel } from '../utils/sorting';
 import ImageModal from '../components/ImageModal';
@@ -52,6 +52,7 @@ const Categories = () => {
   const [categories, setCategories] = useState([]);
   const [flatCategories, setFlatCategories] = useState([]); // Flat list for easier manipulation
   const [brands, setBrands] = useState([]);
+  const [productBrands, setProductBrands] = useState([]); // Brands offered in the product window
   const [products, setProducts] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -59,13 +60,8 @@ const Categories = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Navigation state - supports unlimited depth
-  const [navigationState, setNavigationState] = useState({
-    view: 'categories', // 'categories' | 'category'
-    selectedCategory: null,
-    selectedBrand: null,
-    breadcrumbs: [],
-  });
+  // The open category or brand is kept in the address, so a refresh stays on it
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Dialog states for Categories
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
@@ -132,31 +128,20 @@ const Categories = () => {
     loadData();
   }, []);
 
-  // Load products when navigating to category/brand views
-  useEffect(() => {
-    if (navigationState.view === 'category' && navigationState.selectedCategory) {
-      loadProductsForCategory(navigationState.selectedCategory.id);
-    } else if (navigationState.view === 'brand' && navigationState.selectedBrand) {
-      loadProductsForBrand(navigationState.selectedBrand.id);
-    } else {
-      setProducts([]);
-    }
-  }, [navigationState.view, navigationState.selectedCategory, navigationState.selectedBrand]);
-
   // Load brands when category is selected in product form
   useEffect(() => {
     const loadBrandsForProduct = async () => {
       if (productFormData.category_id && productDialogOpen) {
         try {
           const brandList = await apiService.getBrands(productFormData.category_id);
-          setBrands(brandList);
+          setProductBrands(brandList);
         } catch (err) {
           if (import.meta.env.DEV) {
             console.error('Error loading brands:', err);
           }
         }
       } else if (productDialogOpen) {
-        setBrands([]);
+        setProductBrands([]);
       }
     };
     loadBrandsForProduct();
@@ -306,56 +291,52 @@ const Categories = () => {
     return [{ name: category.name, id: category.id }];
   };
 
-  // Navigation handlers
-  const handleCategoryClick = (category) => {
-    const children = getChildren(category.id);
-    const categoryBrands = getBrandsForCategory(category.id);
-    
-    // Build breadcrumbs from path with IDs for all categories
-    const pathCategories = getCategoryPathWithIds(category);
+  // What the address points to, with the path that leads there
+  const getNavigationState = () => {
+    const categoriesCrumb = { type: 'categories', label: 'Categories' };
+    const brandId = normalizeId(searchParams.get('brand'));
+    const selectedBrand = brandId ? brands.find(b => normalizeId(b.id) === brandId) : null;
+    const categoryId = normalizeId(selectedBrand ? selectedBrand.category_id : searchParams.get('category'));
+    const selectedCategory = categoryId ? flatCategories.find(c => normalizeId(c.id) === categoryId) : null;
+
+    if (!selectedCategory) {
+      return { view: 'categories', selectedCategory: null, selectedBrand: null, breadcrumbs: [categoriesCrumb] };
+    }
+
     const breadcrumbs = [
-      { type: 'categories', label: 'Categories' },
-      ...pathCategories.map((pathCat) => ({
-        type: 'category',
-        label: pathCat.name,
-        id: pathCat.id, // All categories now have IDs
-      })),
+      categoriesCrumb,
+      ...getCategoryPathWithIds(selectedCategory).map(({ name, id }) => ({ type: 'category', label: name, id })),
     ];
-    
-    setNavigationState({
-      view: 'category',
-      selectedCategory: category,
-      selectedBrand: null,
-      breadcrumbs,
-    });
+    if (selectedBrand) {
+      breadcrumbs.push({ type: 'brand', label: selectedBrand.name, id: selectedBrand.id });
+    }
+    return { view: selectedBrand ? 'brand' : 'category', selectedCategory, selectedBrand: selectedBrand || null, breadcrumbs };
   };
 
+  const navigationState = getNavigationState();
+  const openCategoryId = navigationState.selectedCategory?.id;
+  const openBrandId = navigationState.selectedBrand?.id;
+
+  // Load products when navigating to category/brand views
+  useEffect(() => {
+    if (openBrandId) {
+      loadProductsForBrand(openBrandId);
+    } else if (openCategoryId) {
+      loadProductsForCategory(openCategoryId);
+    } else {
+      setProducts([]);
+    }
+  }, [openCategoryId, openBrandId]);
+
+  // Navigation handlers
+  const handleCategoryClick = (category) => setSearchParams({ category: category.id });
+
   const handleBrandClick = (brand) => {
-    const brandCategory = flatCategories.find(c => normalizeId(c.id) === normalizeId(brand.category_id));
-    
-    if (!brandCategory) {
+    if (!flatCategories.some(c => normalizeId(c.id) === normalizeId(brand.category_id))) {
       setError('Category not found for this brand');
       return;
     }
-    
-    // Build breadcrumbs from path with IDs for all categories
-    const pathCategories = getCategoryPathWithIds(brandCategory);
-    const breadcrumbs = [
-      { type: 'categories', label: 'Categories' },
-      ...pathCategories.map((pathCat) => ({
-        type: 'category',
-        label: pathCat.name,
-        id: pathCat.id, // All categories now have IDs
-      })),
-      { type: 'brand', label: brand.name, id: brand.id },
-    ];
-    
-    setNavigationState({
-      view: 'brand',
-      selectedCategory: brandCategory,
-      selectedBrand: brand,
-      breadcrumbs,
-    });
+    setSearchParams({ brand: brand.id });
   };
 
   const handleBack = () => {
@@ -432,13 +413,7 @@ const Categories = () => {
   };
 
   const handleNavigateToCategories = () => {
-    setNavigationState({
-      view: 'categories',
-      selectedCategory: null,
-      selectedBrand: null,
-      breadcrumbs: [{ type: 'categories', label: 'Categories' }],
-    });
-    setProducts([]);
+    setSearchParams({});
   };
 
   // Category Dialog Handlers
@@ -2086,10 +2061,10 @@ const Categories = () => {
                 name="brand_id"
                 value={productFormData.brand_id}
                 onChange={handleProductChange}
-                disabled={!productFormData.category_id || brands.length === 0}
+                disabled={!productFormData.category_id || productBrands.length === 0}
               >
                 <MenuItem value="">Select Brand</MenuItem>
-                {brands
+                {productBrands
                   .filter(b => {
                     const brandCatId = normalizeId(b.category_id);
                     const productCatId = normalizeId(productFormData.category_id ? parseInt(productFormData.category_id) : null);

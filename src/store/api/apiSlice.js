@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { AppConstants } from '../../utils/constants';
-import { getAccessToken } from '../../utils/tokenRefresh';
+import { getAccessToken, refreshAccessToken } from '../../utils/tokenRefresh';
 
 const baseQuery = fetchBaseQuery({
   baseUrl: AppConstants.BASE_URL,
@@ -18,49 +18,37 @@ const baseQuery = fetchBaseQuery({
   },
 });
 
-const baseQueryWithReauth = async (args, api, extraOptions) => {
-  // Handle FormData - don't set Content-Type, let browser set it
-  if (args.body instanceof FormData) {
-    const token = getAccessToken() || localStorage.getItem(AppConstants.TOKEN_KEY);
-    const headers = new Headers();
-    if (token) {
-      headers.set('authorization', `Bearer ${token}`);
-    }
-    // Don't set Content-Type for FormData
-    
-    const result = await fetch(`${AppConstants.BASE_URL}${args.url}`, {
+const sendFormData = async (args, token) => {
+  try {
+    // No Content-Type here: the browser sets it for FormData
+    const response = await fetch(`${AppConstants.BASE_URL}${args.url}`, {
       method: args.method || 'GET',
-      headers: headers,
+      headers: token ? { authorization: `Bearer ${token}` } : {},
       body: args.body,
     });
-    
-    const data = await result.json().catch(() => ({}));
-    
-    if (result.status === 401) {
-      // Clear all tokens
-      localStorage.removeItem(AppConstants.ACCESS_TOKEN_KEY);
-      localStorage.removeItem(AppConstants.REFRESH_TOKEN_KEY);
-      localStorage.removeItem(AppConstants.TOKEN_KEY);
-      window.location.href = '/login';
-      return { error: { status: 401, data } };
-    }
-    
-    if (!result.ok) {
-      return { error: { status: result.status, data } };
-    }
-    
-    return { data };
+    const data = await response.json().catch(() => ({}));
+    return response.ok ? { data } : { error: { status: response.status, data } };
+  } catch (error) {
+    return { error: { status: 'FETCH_ERROR', error: String(error) } };
   }
-  
-  let result = await baseQuery(args, api, extraOptions);
-  if (result?.error?.status === 401) {
-    // Clear all tokens
-    localStorage.removeItem(AppConstants.ACCESS_TOKEN_KEY);
-    localStorage.removeItem(AppConstants.REFRESH_TOKEN_KEY);
-    localStorage.removeItem(AppConstants.TOKEN_KEY);
-    window.location.href = '/login';
+};
+
+const baseQueryWithReauth = async (args, api, extraOptions) => {
+  const send = () => (args.body instanceof FormData
+    ? sendFormData(args, getAccessToken())
+    : baseQuery(args, api, extraOptions));
+
+  const token = getAccessToken();
+  const result = await send();
+  if (result.error?.status !== 401) return result;
+
+  try {
+    await refreshAccessToken(token);
+  } catch (error) {
+    // Session over: the login page is opening. Otherwise it was only the connection.
+    return error.sessionExpired ? result : { error: { status: 'FETCH_ERROR', error: error.message } };
   }
-  return result;
+  return send();
 };
 
 export const apiSlice = createApi({

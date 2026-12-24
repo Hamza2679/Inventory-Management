@@ -76,32 +76,12 @@ const DashboardLayout = ({ children }) => {
   const { mode } = useSelector((state) => state.theme);
   const { isOwnerOrAdmin } = useRole();
 
-  // Load activities with deduplication and StrictMode protection
-  const hasLoadedActivitiesRef = useRef(false);
   const activitiesLoadingRef = useRef(false);
-  
-  useEffect(() => {
-    // Prevent duplicate calls from React StrictMode
-    if (hasLoadedActivitiesRef.current) {
-      return;
-    }
-    hasLoadedActivitiesRef.current = true;
 
-    // Initial load
-    loadActivities();
-    
-    // Refresh activities every 30 seconds (throttled to prevent rate limiting)
-    const interval = setInterval(() => {
-      if (!activitiesLoadingRef.current) {
-        loadActivities();
-      }
-    }, 30000);
-    
-    return () => {
-      clearInterval(interval);
-      hasLoadedActivitiesRef.current = false;
-    };
-  }, []);
+  // Load the list only when somebody opens it
+  useEffect(() => {
+    if (activitiesOpen) loadActivities();
+  }, [activitiesOpen]);
 
   const loadActivities = async () => {
     // Prevent concurrent requests

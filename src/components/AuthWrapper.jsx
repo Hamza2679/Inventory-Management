@@ -14,9 +14,10 @@ const AuthWrapper = ({ children }) => {
   const checkPromiseRef = useRef(null);
   const hasRedirected = useRef(false);
 
-  // Only check auth status once on mount (prevent StrictMode double-mounting)
+  // Check auth once on mount, and only while the user is not known yet, so that
+  // moving between pages needs no extra request
   useEffect(() => {
-    if (!hasCheckedAuth.current && !checkPromiseRef.current) {
+    if (!user && !hasCheckedAuth.current && !checkPromiseRef.current) {
       hasCheckedAuth.current = true;
       // Store the promise to prevent duplicate calls
       checkPromiseRef.current = dispatch(checkAuthStatus());

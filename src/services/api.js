@@ -5,13 +5,9 @@ import { ethiopianToGregorianString } from '../utils/ethiopianDate';
 import {
   clearTokens,
   getAccessToken,
-  getIsRefreshing,
   getRefreshToken,
-  processRefreshQueue,
-  queueFailedRequest,
   refreshAccessToken,
-  setIsRefreshing,
-  setTokens,
+  storeTokens,
 } from '../utils/tokenRefresh';
 
 // Reports read many sales, and the server may be waking up
@@ -20,14 +16,12 @@ const REPORT_TIMEOUT = 120000;
 class ApiService {
   constructor() {
     this.baseURL = AppConstants.BASE_URL;
-    this.accessTokenKey = AppConstants.ACCESS_TOKEN_KEY;
-    this.refreshTokenKey = AppConstants.REFRESH_TOKEN_KEY;
     // Legacy support
     this.tokenKey = AppConstants.TOKEN_KEY;
 
     this.axios = axios.create({
       baseURL: this.baseURL,
-      timeout: 30000, // 30 seconds - allows for slow connections and server cold starts
+      timeout: 60000, // allows for slow connections and a server that is waking up
       headers: {
         'Content-Type': 'application/json',
       },
@@ -54,13 +48,6 @@ class ApiService {
       async (error) => {
         const originalRequest = error.config;
 
-        const debugRequest = {
-          method: originalRequest?.method?.toUpperCase(),
-          endpoint: originalRequest?.url,
-          retry: Boolean(originalRequest?._retry),
-          timestamp: new Date().toISOString(),
-        };
-
         // Handle rate limiting (429) - don't retry automatically
         if (error.response?.status === 429) {
           const retryAfter = error.response.headers['retry-after'] || error.response.headers['Retry-After'];
@@ -85,47 +72,13 @@ class ApiService {
           return Promise.reject(rateLimitError);
         }
 
-        // Handle 401 - token refresh
-        if (error.response?.status === 401 && !originalRequest._retry) {
-          logger.debug('[PURCHASE-DEBUG]', 'AUTH REPLAY DETECTED', { ...debugRequest, status: 401 });
-          if (getIsRefreshing()) {
-            logger.debug('[PURCHASE-DEBUG]', 'AUTH REPLAY QUEUED', debugRequest);
-            // Queue this request to retry after refresh
-            return new Promise((resolve, reject) => {
-              queueFailedRequest(
-                (token) => {
-                  originalRequest.headers.Authorization = `Bearer ${token}`;
-                  logger.debug('[PURCHASE-DEBUG]', 'AUTH REPLAY SENT', { ...debugRequest, timestamp: new Date().toISOString() });
-                  resolve(this.axios(originalRequest));
-                },
-                (err) => reject(err)
-              );
-            });
-          }
-
+        // The access token ran out: renew it once and repeat the request.
+        // On login a 401 just means a wrong email or password.
+        const isLogin = originalRequest?.url?.startsWith('/auth/login');
+        if (error.response?.status === 401 && !originalRequest._retry && !isLogin) {
           originalRequest._retry = true;
-          setIsRefreshing(true);
-
-          try {
-            logger.debug('[PURCHASE-DEBUG]', 'AUTH REFRESH START', debugRequest);
-            const newToken = await refreshAccessToken();
-            processRefreshQueue(null, newToken);
-            originalRequest.headers.Authorization = `Bearer ${newToken}`;
-            logger.debug('[PURCHASE-DEBUG]', 'AUTH REPLAY SENT', { ...debugRequest, retry: true, timestamp: new Date().toISOString() });
-            return this.axios(originalRequest);
-          } catch (refreshError) {
-            logger.error('[PURCHASE-DEBUG]', 'AUTH REFRESH ERROR', {
-              ...debugRequest,
-              error: { name: refreshError.name, message: refreshError.message, status: refreshError.response?.status },
-              timestamp: new Date().toISOString(),
-            });
-            processRefreshQueue(refreshError, null);
-            clearTokens();
-            window.location.href = '/login';
-            return Promise.reject(refreshError);
-          } finally {
-            setIsRefreshing(false);
-          }
+          await refreshAccessToken(String(originalRequest.headers.Authorization || '').replace('Bearer ', ''));
+          return this.axios(originalRequest);
         }
 
         return Promise.reject(error);
@@ -288,7 +241,7 @@ class ApiService {
       
       // Handle new token format (accessToken + refreshToken)
       if (response.data.accessToken && response.data.refreshToken) {
-        setTokens(response.data.accessToken, response.data.refreshToken);
+        storeTokens(response.data.accessToken, response.data.refreshToken);
       } else if (response.data.token) {
         // Legacy support - migrate old token format
         localStorage.setItem(this.tokenKey, response.data.token);
@@ -309,7 +262,7 @@ class ApiService {
 
       // Handle new token format (accessToken + refreshToken)
       if (response.data.accessToken && response.data.refreshToken) {
-        setTokens(response.data.accessToken, response.data.refreshToken);
+        storeTokens(response.data.accessToken, response.data.refreshToken);
       } else if (response.data.token) {
         // Legacy support - migrate old token format
         localStorage.setItem(this.tokenKey, response.data.token);
@@ -321,33 +274,18 @@ class ApiService {
     }
   }
 
-  async refreshToken() {
-    try {
-      const refreshToken = getRefreshToken();
-      if (!refreshToken) {
-        throw new Error('No refresh token available');
-      }
-
-      const response = await this.axios.post('/auth/refresh', {
-        refreshToken,
-      });
-
-      if (response.data.accessToken) {
-        localStorage.setItem(this.accessTokenKey, response.data.accessToken);
-        return response.data.accessToken;
-      }
-
-      throw new Error('Invalid refresh response');
-    } catch (error) {
-      clearTokens();
-      throw this._handleError(error);
-    }
-  }
-
   async logout() {
+    const refreshToken = getRefreshToken();
     clearTokens();
-    // Clear legacy token
-    localStorage.removeItem(this.tokenKey);
+    if (refreshToken) {
+      // Cancel the session on the server too, without making the person wait
+      fetch(`${this.baseURL}/auth/logout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+        keepalive: true,
+      }).catch(() => {});
+    }
   }
 
   async forgotPassword(email) {

@@ -18,6 +18,8 @@ import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { clearError, loginUser } from '../store/slices/authSlice';
+import { getReturnPath } from '../utils/returnPath';
+import { useServerStarting, wakeServer } from '../utils/serverStatus';
 
 const Login = () => {
   const theme = useTheme();
@@ -36,13 +38,17 @@ const Login = () => {
   const [mounted, setMounted] = useState(false);
   const [rateLimitCooldown, setRateLimitCooldown] = useState(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const serverStarting = useServerStarting();
+
+  // Start waking the server while the person types
+  useEffect(() => {
+    wakeServer();
+  }, []);
 
   useEffect(() => {
     setMounted(true);
     if (isAuthenticated) {
-      // Navigate to preserved route (from AuthWrapper) or dashboard as fallback
-      const from = location.state?.from || '/dashboard';
-      navigate(from, { replace: true });
+      navigate(getReturnPath(location), { replace: true });
     }
     // Check for success message from password reset
     if (location.state?.message) {
@@ -300,6 +306,12 @@ const Login = () => {
                       {successMessage}
                     </Alert>
                   </Fade>
+                )}
+
+                {serverStarting && (
+                  <Alert severity="info" icon={<CircularProgress size={20} />} sx={{ width: '100%', borderRadius: 2 }}>
+                    Server is starting, please wait. This can take up to two minutes.
+                  </Alert>
                 )}
 
                 {(error || errorMessage) && (

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AuthWrapper from './components/AuthWrapper';
 import AddProduct from './pages/AddProduct';
 import AddSale from './pages/AddSale';
@@ -21,10 +21,17 @@ import Sales from './pages/Sales';
 import Stock from './pages/Stock';
 import Users from './pages/Users';
 import { checkAuthStatus } from './store/slices/authSlice';
+import { getReturnPath } from './utils/returnPath';
+
+// Pages for people who are not signed in. Others go back to the page they were on.
+const GuestOnly = ({ children }) => {
+  const location = useLocation();
+  const { isAuthenticated } = useSelector((state) => state.auth);
+  return isAuthenticated ? <Navigate to={getReturnPath(location)} replace /> : children;
+};
 
 const App = () => {
   const dispatch = useDispatch();
-  const { isLoading, isAuthenticated } = useSelector((state) => state.auth);
 
   useEffect(() => {
     // Dispatch auth check in background (non-blocking)
@@ -36,17 +43,12 @@ const App = () => {
     });
   }, [dispatch]);
 
-  // Skip loading screen - go directly to dashboard
-  // if (isLoading) {
-  //   return <Splash />;
-  // }
-
   return (
     <Routes>
-      <Route path="/login" element={!isAuthenticated ? <Login /> : <Navigate to="/dashboard" />} />
-      <Route path="/forgot-password" element={!isAuthenticated ? <ForgotPassword /> : <Navigate to="/dashboard" />} />
-      <Route path="/reset-password" element={!isAuthenticated ? <ResetPassword /> : <Navigate to="/dashboard" />} />
-      <Route path="/register" element={!isAuthenticated ? <RegisterBusiness /> : <Navigate to="/dashboard" />} />
+      <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+      <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
+      <Route path="/reset-password" element={<GuestOnly><ResetPassword /></GuestOnly>} />
+      <Route path="/register" element={<GuestOnly><RegisterBusiness /></GuestOnly>} />
       <Route
         path="/dashboard"
         element={

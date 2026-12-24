@@ -3,6 +3,8 @@ import apiService from '../../services/api';
 import { User } from '../../models/User';
 import { getAccessToken } from '../../utils/tokenRefresh';
 import { AppConstants } from '../../utils/constants';
+import { wakeServer, withAwakeServer } from '../../utils/serverStatus';
+import { apiSlice } from '../api/apiSlice';
 
 // Request deduplication for auth checks
 let authCheckPromise = null;
@@ -25,7 +27,10 @@ export const loginUser = createAsyncThunk(
   'auth/login',
   async ({ email, password }, { rejectWithValue }) => {
     try {
-      const response = await apiService.login(email, password);
+      if (!(await wakeServer())) {
+        throw new Error('The server is not answering. Please check your internet connection and try again.');
+      }
+      const response = await withAwakeServer(() => apiService.login(email, password));
       const user = User.fromJson(response.user || response);
       return { user, token: response.token };
     } catch (error) {
@@ -62,14 +67,8 @@ export const checkAuthStatus = createAsyncThunk(
       if (!apiService.isAuthenticated()) {
         return null;
       }
-      // Increase timeout for production (10 seconds) to handle cold starts
-      const timeout = import.meta.env.PROD ? 10000 : 3000;
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Auth check timeout')), timeout)
-      );
-      const profilePromise = apiService.getProfile();
-      
-      const userData = await Promise.race([profilePromise, timeoutPromise]);
+      wakeServer(); // shows the "server is starting" message when it is slow
+      const userData = await withAwakeServer(() => apiService.getProfile());
       const user = User.fromJson(userData.user || userData);
       // Convert User instance to plain object for Redux serialization
       return user && typeof user.toJson === 'function' ? user.toJson() : user;
@@ -100,8 +99,10 @@ export const checkAuthStatus = createAsyncThunk(
   }
 );
 
-export const logoutUser = createAsyncThunk('auth/logout', async () => {
+export const logoutUser = createAsyncThunk('auth/logout', async (_, { dispatch }) => {
   await apiService.logout();
+  // The next person on this device must not see this person's data
+  dispatch(apiSlice.util.resetApiState());
 });
 
 const authSlice = createSlice({

@@ -1,8 +1,11 @@
 import React from 'react';
 import { Box, CircularProgress, Typography } from '@mui/material';
 import InventoryIcon from '@mui/icons-material/Inventory2';
+import { useServerStarting } from '../utils/serverStatus';
 
 const Splash = () => {
+  const serverStarting = useServerStarting();
+
   return (
     <Box
       sx={{
@@ -12,7 +15,7 @@ const Splash = () => {
         justifyContent: 'center',
         minHeight: '100vh',
         gap: 3,
-        backgroundColor: '#ffffff',
+        backgroundColor: 'background.default',
       }}
     >
       <Box
@@ -32,6 +35,11 @@ const Splash = () => {
         Inventory Management
       </Typography>
       <CircularProgress size={40} />
+      {serverStarting && (
+        <Typography color="text.secondary" textAlign="center" sx={{ px: 2 }}>
+          Server is starting, please wait. This can take up to two minutes.
+        </Typography>
+      )}
     </Box>
   );
 };
